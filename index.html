@@ -4595,7 +4595,8 @@ function _renderWalletUniPositions(poolsEl, poolsTotEl){
 function getJrnEntries(){ try{ return JSON.parse(localStorage.getItem('defi_journal')||'[]'); }catch(e){return [];} }
 
 function renderJournal(){
-  const entries = getJrnEntries();
+  const entriesAll = getJrnEntries();
+  const entries = entriesAll.filter(function(e){ return typeof jwCounted==='function' ? jwCounted(e) : true; });
   const MN = lang==='ru' ? MONTH_NAMES_RU : MONTH_NAMES_EN;
   const monthLabel = jrnPeriod==='all' ? (lang==='ru'?'Всё время':'All time') : jrnPeriod==='year' ? String(jrnViewYear) : (MN[jrnViewMonth] + ' ' + jrnViewYear);
   setEl('jrn_month_lbl', monthLabel);
@@ -4633,12 +4634,14 @@ function renderJournal(){
   }
 
   // Фильтруем за текущий месяц
-  const monthEntries = entries.filter(e=>{
+  const _inPeriod = e=>{
     if(jrnPeriod==='all') return true;
     const d=new Date(e.date||e.ts||'');
     if(jrnPeriod==='year') return d.getFullYear()===jrnViewYear;
     return d.getMonth()===jrnViewMonth && d.getFullYear()===jrnViewYear;
-  });
+  };
+  const monthEntries = entries.filter(_inPeriod);     // только учитываемые в P&L — для сумм
+  const monthAll = entriesAll.filter(_inPeriod);      // все записи — для списка
   jrnRenderBreakdown(entries);
 
   // Глобальные суммы (все записи)
@@ -4694,7 +4697,7 @@ function renderJournal(){
   })();
 
   const listEl=document.getElementById('jrn_entries_list'); if(!listEl) return;
-  if(!monthEntries.length){
+  if(!monthAll.length){
     listEl.innerHTML='<div class="empty-state"><div class="empty-icon">📓</div><div class="empty-title">'+(lang==='ru'?'Нет записей за ':'No entries for ')+(jrnPeriod==='all'?(lang==='ru'?'всё время':'all time'):jrnPeriod==='year'?jrnViewYear:MN[jrnViewMonth])+'</div><div class="empty-sub">'+(lang==='ru'?'Добавь первую запись кнопкой «Запись»':'Add the first entry using the "Entry" button')+'</div><button class="hxj-empty-btn" onclick="openAddEntry()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/></svg><span>'+(lang==='ru'?'Запись':'Entry')+'</span></button></div>';
     return;
   }
@@ -4713,7 +4716,7 @@ function renderJournal(){
     fee:      {icon:'💸',label:'Fee',        color:'var(--red)'},
   };
 
-  const sorted=[...monthEntries].sort((a,b)=>new Date(b.date||b.ts||'')-new Date(a.date||a.ts||'')).slice(0,150);
+  const sorted=[...monthAll].sort((a,b)=>new Date(b.date||b.ts||'')-new Date(a.date||a.ts||'')).slice(0,150);
   const byDate={};
   sorted.forEach(e=>{ const d=(e.date||e.ts||'').slice(0,10); if(!byDate[d]) byDate[d]=[]; byDate[d].push(e); });
 
@@ -4723,18 +4726,30 @@ function renderJournal(){
     const ds=d.toLocaleDateString('ru-RU',{day:'numeric',month:'long',weekday:'short'});
     html+='<div style="font-size:10px;color:var(--muted2);font-family:monospace;margin:10px 0 6px;padding:0 2px">'+ds+'</div>';
     byDate[date].forEach(e=>{
-      const ti=typeInfo[e.type]||typeInfo.income;
+      const kd=(typeof jwKindOf==='function')?jwKindOf(e):'ext';
+      const kindInfo={own:{icon:'🔁',label:(lang==='ru'?'Свой кошелёк':'Own wallet'),color:'var(--muted2)'},proto:{icon:'🧩',label:(lang==='ru'?'Протокол / свап':'Protocol / swap'),color:'var(--muted2)'}};
+      const ti=(kd==='ext')?(typeInfo[e.type]||typeInfo.income):kindInfo[kd];
+      const dirTag=(kd==='ext')?'':(e.type==='withdraw'?' ↗':' ↙');
       const sign=(e.type==='withdraw'||e.type==='fee')?'-':'+';
       const amt=parseFloat(e.amountUSD||e.amount)||0;
-      html+='<div class="jrn-entry-card" style="margin-bottom:8px"><div class="jec-icon" style="background:'+ti.color+'22">'+ti.icon+'</div><div class="jec-info"><div class="jec-type" style="color:'+ti.color+'">'+ti.label+'</div><div class="jec-meta">'+(e.source||'')+(e.note?' · '+e.note:'')+'</div></div><div class="jec-amount" style="color:'+ti.color+'">'+sign+'$'+amt.toFixed(2)+'</div><button class="jec-del" onclick="jrnDeleteEntry('+e.id+')">×</button></div>';
+      const tap=(e.auto&&e.cp)?' onclick="jwToggleCp('+e.id+')" style="cursor:pointer"':'';
+      const cpTag=(e.auto&&e.cp&&typeof jwShortAddr==='function')?' · '+(e.type==='withdraw'?'→ ':'← ')+jwShortAddr(e.cp):'';
+      const amtTxt=(e.nopr&&!(amt>0))?'—':sign+'$'+amt.toFixed(2);
+      html+='<div class="jrn-entry-card" style="margin-bottom:8px'+(kd==='ext'?'':';opacity:.6')+'"><div class="jec-icon" style="background:'+ti.color+'22">'+ti.icon+'</div><div class="jec-info"'+tap+'><div class="jec-type" style="color:'+ti.color+'">'+ti.label+dirTag+'</div><div class="jec-meta">'+(e.source||'')+(e.note?' · '+e.note:'')+cpTag+'</div></div><div class="jec-amount" style="color:'+ti.color+'">'+amtTxt+'</div><button class="jec-del" onclick="jrnDeleteEntry('+e.id+')">×</button></div>';
     });
   });
 
   const balance=mIn-mOut+mIncome-mFees;
   html+='<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.2);border-radius:10px;margin-top:8px">'
-    +'<span style="font-size:11px;color:var(--green)">'+(lang==='ru'?'Баланс ':'Balance ')+(jrnPeriod==='all'?(lang==='ru'?'за всё время':'all time'):jrnPeriod==='year'?jrnViewYear:MN[jrnViewMonth])+(monthEntries.length>150?(lang==='ru'?' · показано 150 последних записей':' · last 150 shown'):'')+'</span>'
+    +'<span style="font-size:11px;color:var(--green)">'+(lang==='ru'?'Баланс ':'Balance ')+(jrnPeriod==='all'?(lang==='ru'?'за всё время':'all time'):jrnPeriod==='year'?jrnViewYear:MN[jrnViewMonth])+(monthAll.length>150?(lang==='ru'?' · показано 150 последних записей':' · last 150 shown'):'')+'</span>'
     +'<span style="font-size:14px;font-weight:700;color:'+(balance>=0?'var(--green)':'var(--red)')+'">'+  (balance>=0?'+':'')+'$'+Math.abs(balance).toFixed(2)+'</span></div>';
 
+  const nonExtCnt=monthAll.length-monthEntries.length;
+  if(nonExtCnt>0){
+    html+='<div style="font-size:10px;color:var(--muted2);line-height:1.5;padding:8px 4px 0">'+(lang==='ru'
+      ?('В P&L учтены только внешние переводы. Серых записей (свои кошельки, протоколы, свапы): '+nonExtCnt+'. Нажми на запись, чтобы учитывать или не учитывать все переводы с этим адресом.')
+      :('Only external transfers count in P&L. Greyed entries (own wallets, protocols, swaps): '+nonExtCnt+'. Tap an entry to count or ignore all transfers with that address.'))+'</div>';
+  }
   listEl.innerHTML=html;
 }
 
@@ -11995,7 +12010,7 @@ var JW_CHAINS=[
   {k:'polygon',n:'Polygon',host:'polygon.blockscout.com',nat:'POL'},
   {k:'gnosis',n:'Gnosis',host:'gnosis.blockscout.com',nat:'XDAI'}
 ];
-var JW_BUILD='jw-2026-11-24c';
+var JW_BUILD='jw-2026-11-29a';
 var JW_MAX_PAGES=20, JW_MIN_USD=1, _jwBusy=false, _jwLast=0;
 var JW_STABLE={usdt0:1,usdtb:1,usd0:1,usdc:1,usdt:1,dai:1,usde:1,gho:1,fdusd:1,usds:1,pyusd:1,lusd:1,crvusd:1,xdai:1,'usdc.e':1,'usdt.e':1,usdbc:1,susd:1,frax:1,tusd:1};
 var JW_NAT_SYM={ETH:'ETHUSDT',POL:'POLUSDT',SOL:'SOLUSDT'};
@@ -12037,11 +12052,10 @@ async function jwChain(ch,me,ctx){
     var inn=(to===me), out=(from===me); if(!inn&&!out) return;
     var cp=inn?x.from:x.to; var cpa=jwAddr(cp);
     var tk=x.token||{};
-    if(ctx.own[cpa]){ ctx.skips.push({ts:x.timestamp,c:ch.n,dir:inn?'deposit':'withdraw',sym:String(tk.symbol||''),why:'own',cp:cpa}); return; }
-    if(cp&&cp.is_contract){ res.skipContract++; ctx.skips.push({ts:x.timestamp,c:ch.n,dir:inn?'deposit':'withdraw',sym:String(tk.symbol||''),amt:Number((x.total&&x.total.value)||0)/Math.pow(10,parseInt((x.total&&x.total.decimals)||tk.decimals||18,10)),why:'contract',cp:cpa}); return; }
+    var kind=ctx.own[cpa]?'own':((cp&&cp.is_contract)?'proto':'ext');
      var dec=parseInt((x.total&&x.total.decimals)||tk.decimals||18,10);
     var amt=Number((x.total&&x.total.value)||0)/Math.pow(10,dec);
-    res.rows.push({key:ch.k+'|'+x.transaction_hash+'|'+(x.log_index!==undefined?x.log_index:''),ts:x.timestamp,dir:inn?'deposit':'withdraw',sym:String(tk.symbol||'').toLowerCase(),amt:amt,native:false,chain:ch.n,wl:ctx.wl});
+    res.rows.push({key:ch.k+'|'+x.transaction_hash+'|'+(x.log_index!==undefined?x.log_index:''),ts:x.timestamp,dir:inn?'deposit':'withdraw',sym:String(tk.symbol||'').toLowerCase(),amt:amt,native:false,chain:ch.n,wl:ctx.wl,wa:ctx.wa,kind:kind,cp:cpa});
   });
   nt.items.forEach(function(x){
     var ok=(x.status==='ok')||(x.result==='success'); if(!ok) return;
@@ -12049,9 +12063,8 @@ async function jwChain(ch,me,ctx){
     var inn=(to===me), out=(from===me); if(!inn&&!out) return;
     var v=Number(x.value||0)/1e18; if(!(v>0)) return;
     var cp=inn?x.from:x.to; var cpa=jwAddr(cp);
-    if(ctx.own[cpa]){ ctx.skips.push({ts:x.timestamp,c:ch.n,dir:inn?'deposit':'withdraw',sym:ch.nat,amt:v,why:'own',cp:cpa}); return; }
-    if(cp&&cp.is_contract){ res.skipContract++; ctx.skips.push({ts:x.timestamp,c:ch.n,dir:inn?'deposit':'withdraw',sym:ch.nat,amt:v,why:'contract',cp:cpa}); return; }
-    res.rows.push({key:ch.k+'|'+x.hash+'|native',ts:x.timestamp,dir:inn?'deposit':'withdraw',sym:ch.nat.toLowerCase(),amt:v,native:true,chain:ch.n,wl:ctx.wl});
+    var kindN=ctx.own[cpa]?'own':((cp&&cp.is_contract)?'proto':'ext');
+    res.rows.push({key:ch.k+'|'+x.hash+'|native',ts:x.timestamp,dir:inn?'deposit':'withdraw',sym:ch.nat.toLowerCase(),amt:v,native:true,chain:ch.n,wl:ctx.wl,wa:ctx.wa,kind:kindN,cp:cpa});
   });
   return res;
 }
@@ -12097,22 +12110,22 @@ async function jwSolana(me,ctx){
     res.fetched+=j.length;
     j.forEach(function(t){
       if(t.transactionError) return;
-      if(t.type!=='TRANSFER'){ if((t.nativeTransfers&&t.nativeTransfers.length)||(t.tokenTransfers&&t.tokenTransfers.length)){ res.skipContract++; ctx.skips.push({ts:new Date((t.timestamp||0)*1000).toISOString(),c:'Solana',dir:'?',sym:String(t.type||''),why:'contract',cp:String(t.source||'')}); } return; }
+      var isT=(t.type==='TRANSFER');
       var ts=new Date((t.timestamp||0)*1000).toISOString(), idx=0;
       (t.nativeTransfers||[]).forEach(function(x){
         var f=x.fromUserAccount, o=x.toUserAccount; idx++;
         if(f===o) return; var inn=(o===me), out=(f===me); if(!inn&&!out) return;
         var v=Number(x.amount||0)/1e9; if(!(v>0)) return;
-        if(ctx.own[inn?f:o]){ ctx.skips.push({ts:ts,c:'Solana',dir:inn?'deposit':'withdraw',sym:'SOL',amt:v,why:'own',cp:inn?f:o}); return; }
-        res.rows.push({key:'solana|'+t.signature+'|n'+idx,ts:ts,dir:inn?'deposit':'withdraw',sym:'sol',amt:v,native:true,chain:'Solana',wl:ctx.wl});
+        var cpS=inn?f:o, kS=ctx.own[cpS]?'own':(isT?'ext':'proto');
+        res.rows.push({key:'solana|'+t.signature+'|n'+idx,ts:ts,dir:inn?'deposit':'withdraw',sym:'sol',amt:v,native:true,chain:'Solana',wl:ctx.wl,wa:ctx.wa,kind:kS,cp:cpS||''});
       });
       (t.tokenTransfers||[]).forEach(function(x){
         var f=x.fromUserAccount, o=x.toUserAccount; idx++;
         if(f===o) return; var inn=(o===me), out=(f===me); if(!inn&&!out) return;
         var sym=JW_SOL_MINT[x.mint]||('mint:'+String(x.mint||'').slice(0,4));
         var a=Number(x.tokenAmount||0); if(!(a>0)) return;
-        if(ctx.own[inn?f:o]){ ctx.skips.push({ts:ts,c:'Solana',dir:inn?'deposit':'withdraw',sym:sym.toUpperCase(),amt:a,why:'own',cp:inn?f:o}); return; }
-        res.rows.push({key:'solana|'+t.signature+'|t'+idx,ts:ts,dir:inn?'deposit':'withdraw',sym:sym,amt:a,native:false,chain:'Solana',wl:ctx.wl});
+        var cpT=inn?f:o, kT=ctx.own[cpT]?'own':(isT?'ext':'proto');
+        res.rows.push({key:'solana|'+t.signature+'|t'+idx,ts:ts,dir:inn?'deposit':'withdraw',sym:sym,amt:a,native:false,chain:'Solana',wl:ctx.wl,wa:ctx.wa,kind:kT,cp:cpT||''});
       });
     });
     pages++;
@@ -12140,7 +12153,7 @@ async function jwImport(manual){
     var results=[], skips=[];
     for(var wi=0;wi<wallets.length;wi++){
       var w=wallets[wi], isSol=!/^0x/.test(w.addr), me=isSol?w.addr:w.addr.toLowerCase();
-      var ctx={own:own,skips:skips,wl:w.label||(me.slice(0,6)+'…')};
+      var ctx={own:own,skips:skips,wl:w.label||(me.slice(0,6)+'…'),wa:me};
       var rs = isSol ? [await jwSolana(me,ctx).catch(function(e){ return {chain:{k:'solana',n:'Solana'},err:String(e&&e.message||e),rows:[],skipContract:0,fetched:0}; })]
                      : await Promise.all(JW_CHAINS.map(function(ch){ return jwChain(ch,me,ctx).catch(function(e){ return {chain:ch,err:String(e&&e.message||e),rows:[],skipContract:0,fetched:0}; }); }));
       rs.forEach(function(r){ r.wl=ctx.wl; results.push(r); });
@@ -12160,18 +12173,21 @@ async function jwImport(manual){
     var maps={}; for(var sy in need){ maps[sy]=await jwDayMap(sy,need[sy]); }
     var entries=[]; try{ entries=JSON.parse(localStorage.getItem('defi_journal')||'[]'); }catch(e){ entries=[]; }
     var have={}; entries.forEach(function(e){ if(e.key) have[e.key]=1; });
-    var added=0,noPrice=0,dust=0,dep=0,wd=0;
+    var added=0,noPrice=0,dust=0,dep=0,wd=0,nonExt=0;
     rows.sort(function(a,b){return new Date(a.ts)-new Date(b.ts);});
     rows.forEach(function(r){
       var base={ts:r.ts,c:r.chain,dir:r.dir,sym:r.sym.toUpperCase(),amt:r.amt,wl:r.wl};
       if(have[r.key]){ base.why='have'; skips.push(base); return; }
       if(/^(variabledebt|stabledebt)|^a(arb|eth|bas|opt|pol|gno|ava)[a-z0-9]+$/.test(r.sym)){ base.why='receipt'; skips.push(base); return; }
-      var pr=jwPriceOf(r,maps); if(pr===null){ noPrice++; base.why='nopr'; skips.push(base); return; }
-      var usd=r.amt*pr; if(!(usd>=JW_MIN_USD)){ dust++; base.why='dust'; base.usd=usd; skips.push(base); return; }
+      var pr=jwPriceOf(r,maps), nopr=false;
+      // без цены: пишем только Solana-движения не-внешнего типа (GLV/GM, свапы), чтобы не тащить спам-токены
+      if(pr===null){ if(r.chain==='Solana'&&r.kind!=='ext'&&r.amt>0){ nopr=true; pr=0; } else { noPrice++; base.why='nopr'; skips.push(base); return; } }
+      var usd=r.amt*pr; if(!nopr&&!(usd>=JW_MIN_USD)){ dust++; base.why='dust'; base.usd=usd; skips.push(base); return; }
       entries.push({id:jwHash(r.key),key:r.key,date:String(r.ts).slice(0,10),ts:r.ts,type:r.dir,amountUSD:Math.round(usd*100)/100,source:'wallet',
-        note:r.sym.toUpperCase()+' '+(r.amt>=1?r.amt.toFixed(4):r.amt.toPrecision(3))+' · '+r.chain+(r.wl?' · '+r.wl:'')+(ru?' (авто)':' (auto)'),auto:true});
-      base.why='ADD'; base.usd=usd; skips.push(base);
-      added++; if(r.dir==='deposit') dep++; else wd++;
+        note:r.sym.toUpperCase()+' '+(r.amt>=1?r.amt.toFixed(4):r.amt.toPrecision(3))+' · '+r.chain+(r.wl?' · '+r.wl:'')+(ru?' (авто)':' (auto)'),auto:true,
+        kind:r.kind||'ext',cp:r.cp||'',wa:r.wa||'',sym:r.sym.toUpperCase(),amt:r.amt,ch:r.chain,nopr:nopr||undefined});
+      base.why='ADD'; base.usd=usd; base.kind=r.kind; skips.push(base);
+      added++; if(r.kind&&r.kind!=='ext') nonExt++; else if(r.dir==='deposit') dep++; else wd++;
     });
     entries.sort(function(a,b){return new Date(b.ts||b.date)-new Date(a.ts||a.date);});
     localStorage.setItem('defi_journal',JSON.stringify(entries));
@@ -12185,6 +12201,7 @@ async function jwImport(manual){
     jwSet('jw_status',(ru?'Обновлено ':'Updated ')+hh+' · '+(ru?'новых: ':'new: ')+added+' ('+(ru?'внесено ':'in ')+dep+', '+(ru?'снято ':'out ')+wd+') · '+(ru?'кошельков: ':'wallets: ')+wallets.length);
     var log=[]; if(used.length) log.push((ru?'сети: ':'chains: ')+used.join(', ')); else log.push(ru?'переводов не найдено':'no transfers found');
     if(skipC) log.push((ru?'пропущено переводов с контрактами: ':'skipped contract transfers: ')+skipC);
+    if(nonExt) log.push((ru?'своих кошельков/протоколов (не в P&L): ':'own/protocol (not in P&L): ')+nonExt);
     if(noPrice) log.push((ru?'без цены: ':'no price: ')+noPrice);
     if(dust) log.push((ru?'пыль <$1: ':'dust <$1: ')+dust);
     if(errs.length) log.push((ru?'ошибка: ':'errors: ')+errs.map(function(r){return r.wl+' · '+r.chain.n+' ('+r.err+')';}).join(', '));
@@ -12194,6 +12211,21 @@ async function jwImport(manual){
     jwSet('jw_status',(ru?'Ошибка импорта: ':'Import error: ')+(e&&e.message||e));
   }finally{ _jwBusy=false; if(btn){ btn.disabled=false; } jwSet('jw_btn',jwRu()?'Обновить':'Refresh'); }
 }
+var _jwCpCache=null;
+function jwCpMap(){ if(_jwCpCache) return _jwCpCache; try{ _jwCpCache=JSON.parse(localStorage.getItem('defi_jw_cp')||'{}')||{}; }catch(e){ _jwCpCache={}; } return _jwCpCache; }
+// 'ext' — внешний перевод (идёт в P&L), 'own' — между своими кошельками, 'proto' — протокол/свап. Ручные записи — всегда 'ext'
+function jwKindOf(e){ if(!e||e.source!=='wallet') return 'ext'; var o=e.cp?jwCpMap()[e.cp]:null; if(o) return o==='own'?'own':'ext'; return e.kind||'ext'; }
+function jwCounted(e){ return jwKindOf(e)==='ext'; }
+function jwToggleCp(id){
+  try{
+    var arr=getJrnEntries(), e=null; for(var i=0;i<arr.length;i++){ if(arr[i].id===id){ e=arr[i]; break; } }
+    if(!e||!e.cp) return;
+    var m=jwCpMap(); m[e.cp]=(jwKindOf(e)==='ext')?'own':'ext';
+    localStorage.setItem('defi_jw_cp',JSON.stringify(m)); _jwCpCache=null;
+    renderJournal();
+  }catch(er){}
+}
+function jwShortAddr(a){ a=String(a||''); return a.length>12?a.slice(0,5)+'…'+a.slice(-4):a; }
 function jwDetails(){
   var arr=[]; try{ arr=JSON.parse(localStorage.getItem('defi_jw_dbg')||'[]'); }catch(e){}
   var why={receipt:'пропуск: долговой/aToken Aave',ADD:'добавлено',have:'уже в журнале',contract:'пропуск: контракт',own:'пропуск: свой кошелёк',nopr:'нет цены',dust:'пыль <$1'};
