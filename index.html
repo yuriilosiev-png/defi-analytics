@@ -13597,5 +13597,134 @@ async function _uniV4LoadOnchain(owner){
 }
 </script>
 
+<script>
+// ══════════════════════════════════════════════════════════════
+// GMX SOLANA (GMTrade): GLV / GM токены кошелька с ценой.
+// Токены GLV лежат в стандарте Token-2022 — читаем оба токен-программы.
+// Источники: keeper GraphQL GMTrade (список GLV/GM), backend GMTrade (дневная цена).
+// ══════════════════════════════════════════════════════════════
+var GMSOL = {
+  store:  'CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN',
+  keeper: 'https://keeper-prod-api.gmtrade.xyz/graphql',
+  api:    'https://gmtrade-web-backend.gmtrade.xyz',
+  scale:  1e11
+};
+var _walletGmsol = null;     // {items:[{kind:'GLV'|'GM',mint,name,amount,price,usd}], err}
+var _gmsolMintSet = {};      // mint → true (чтобы не дублировать в списке обычных токенов)
+
+async function _gmsolGql(query){
+  var r = await fetch(GMSOL.keeper, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({query:query}), signal:_abortAfter(10000)});
+  if(!r.ok) throw new Error('keeper HTTP '+r.status);
+  var j = await r.json();
+  if(j.errors && !j.data) throw new Error('keeper: '+String(j.errors[0] && j.errors[0].message).slice(0,80));
+  return j.data || {};
+}
+async function _gmsolPriceDaily(kind, mint){
+  var ep = (kind === 'GLV') ? 'glvPrices' : 'gmPrices';
+  var r = await fetch(GMSOL.api+'/v2/cache/daily/'+ep+'?token='+mint+'&duration=30&type='+kind, {signal:_abortAfter(10000)});
+  if(!r.ok) throw new Error('price HTTP '+r.status);
+  var arr = await r.json();
+  if(!Array.isArray(arr) || !arr.length) return 0;
+  var y = parseFloat(arr[arr.length-1].ydata);
+  return y > 0 ? y / GMSOL.scale : 0;
+}
+// Баланс токенов (обычные + Token-2022) на первом ответившем RPC
+async function _gmsolTokenAccounts(addr){
+  var progs = ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA','TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'];
+  for(var i=0;i<SOL_RPCS.length;i++){
+    try{
+      var res = await Promise.all(progs.map(function(p){
+        return _solRpcCall(SOL_RPCS[i],'getTokenAccountsByOwner',[addr,{programId:p},{encoding:'jsonParsed'}]);
+      }));
+      var out = {};
+      res.forEach(function(x){
+        ((x && x.value) || []).forEach(function(acc){
+          var inf = (((acc.account||{}).data||{}).parsed||{}).info || {}; var ta = inf.tokenAmount || {};
+          var ui = parseFloat(ta.uiAmountString || ta.uiAmount || 0);
+          if(inf.mint && ui > 0) out[inf.mint] = (out[inf.mint]||0) + ui;
+        });
+      });
+      return out;
+    }catch(e){ console.warn('[GMSOL] RPC '+_solRpcName(SOL_RPCS[i])+': '+(e&&e.message)); }
+  }
+  throw new Error('RPC недоступен');
+}
+async function _gmsolLoad(addr){
+  _walletGmsol = {items:[], err:null}; _gmsolMintSet = {};
+  try{
+    var held = await _gmsolTokenAccounts(addr);
+    var mints = Object.keys(held);
+    if(!mints.length) return _walletGmsol;
+    var d = await _gmsolGql('{glvs(store:"'+GMSOL.store+'"){glvTokenAddress} markets(store:"'+GMSOL.store+'"){marketToken meta{name}}}');
+    var kinds = {}, names = {};
+    (d.glvs||[]).forEach(function(g){ kinds[g.glvTokenAddress] = 'GLV'; names[g.glvTokenAddress] = 'GLV'; });
+    (d.markets||[]).forEach(function(m){ kinds[m.marketToken] = 'GM'; names[m.marketToken] = (m.meta && m.meta.name) || 'GM'; });
+    var mine = mints.filter(function(m){ return kinds[m]; });
+    await Promise.all(mine.map(async function(m){
+      var price = 0;
+      try{ price = await _gmsolPriceDaily(kinds[m], m); }catch(e){ console.warn('[GMSOL] price '+m.slice(0,6)+': '+(e&&e.message)); }
+      _gmsolMintSet[m] = true;
+      _walletGmsol.items.push({kind:kinds[m], mint:m, name:names[m], amount:held[m], price:price, usd:held[m]*price});
+    }));
+    _walletGmsol.items.sort(function(a,b){ return b.usd - a.usd; });
+    console.log('[GMSOL] items', _walletGmsol.items.length);
+  }catch(e){
+    _walletGmsol.err = (e && e.message) || String(e);
+    console.warn('[GMSOL]', _walletGmsol.err);
+  }
+  return _walletGmsol;
+}
+function getGmsolUSD(){
+  var g = _walletGmsol; if(!g || !g.items) return 0;
+  return g.items.reduce(function(s,i){ return s + (i.usd > 0 ? i.usd : 0); }, 0);
+}
+function _renderGmsol(){
+  var g = _walletGmsol; if(!g || !g.items || !g.items.length) return;
+  var poolsEl = document.getElementById('pos_pools_list'), poolsTotEl = document.getElementById('pos_pools_total');
+  if(!poolsEl) return;
+  var sep = document.createElement('div');
+  sep.style.cssText = 'margin:12px 0 8px;display:flex;align-items:center;gap:8px';
+  sep.innerHTML = '<div style="flex:1;height:1px;background:rgba(255,140,66,0.3)"></div>'+
+    '<span style="font-size:10px;color:rgba(255,140,66,0.95);font-family:\'Space Mono\',monospace;font-weight:700;text-transform:uppercase;letter-spacing:1px">🟣 GMX Solana · GMTrade</span>'+
+    '<div style="flex:1;height:1px;background:rgba(255,140,66,0.3)"></div>';
+  poolsEl.appendChild(sep);
+  g.items.forEach(function(it){
+    var c = document.createElement('div');
+    c.style.cssText = 'background:var(--surface2);border:1px solid rgba(255,140,66,0.22);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between';
+    var amt = it.amount < 1 ? it.amount.toFixed(6) : it.amount.toFixed(4);
+    c.innerHTML =
+      '<div><div style="font-size:14px;font-weight:700">'+(it.kind === 'GM' ? 'GM ' : '')+it.name+'</div>'+
+      '<div style="font-size:10px;color:var(--muted2);font-family:\'Space Mono\',monospace">'+it.kind+' · '+amt+(it.price > 0 ? ' × $'+it.price.toFixed(4) : '')+'</div></div>'+
+      '<div style="font-family:\'Space Mono\',monospace;font-size:14px;font-weight:700;color:#ff8c42">'+(it.usd > 0 ? '$'+it.usd.toFixed(2) : '—')+'</div>';
+    poolsEl.appendChild(c);
+    if(poolsTotEl && it.usd > 0){
+      var cur = parseFloat((poolsTotEl.textContent||'0').replace(/[^0-9.\-]/g,''))||0;
+      poolsTotEl.textContent = '$'+(cur+it.usd).toFixed(2);
+    }
+  });
+}
+// Встраиваемся в существующую цепочку Solana: токены GLV/GM не дублируем в обычном списке
+(function(){
+  var _origLoad = walletLoadSolana, _origRender = _renderWalletSolana, _origUSD = getSolanaWalletUSD;
+  function _withoutGm(fn){
+    var d = _walletSolanaData, saved = null;
+    if(d && Array.isArray(d.tokens)){ saved = d.tokens; d.tokens = saved.filter(function(t){ return !_gmsolMintSet[t.mint]; }); }
+    try{ return fn(); }finally{ if(saved) d.tokens = saved; }
+  }
+  _renderWalletSolana = function(){ _withoutGm(_origRender); _renderGmsol(); };
+  getSolanaWalletUSD  = function(){ return _withoutGm(_origUSD) + getGmsolUSD(); };
+  walletLoadSolana = async function(addr){
+    await _gmsolLoad(addr);
+    var ok = await _origLoad(addr);
+    if(!ok && _walletGmsol && _walletGmsol.items.length){
+      _renderGmsol();
+      if(typeof calc === 'function') calc();
+      return true;
+    }
+    return ok;
+  };
+})();
+</script>
+
 </body>
 </html>
