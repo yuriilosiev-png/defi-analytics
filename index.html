@@ -4909,7 +4909,7 @@ function renderDocsScreenLegacy(target){
       '📊 <b>Позиции</b> — залог, займ, симулятор падения<br>'+
       '📓 <b>Журнал</b> — история движений капитала, P&L кривая<br>'+
       '⚡ <b>Стратегия</b> — прибыльна ли стратегия сейчас, LP симулятор<br>'+
-      '✈️ <b>Связь</b> — Telegram алерты на HF и цену<br>'+
+      '✈️ <b>Связь</b> — контакты автора<br>'+
       '📚 <b>Инструкция</b> — эта страница'
     : 'Built it for myself while running positions on Aave and doing HF math in my head or in spreadsheets. Got annoyed enough to write this. Now I open it on my phone, glance at what\'s happening with the position, and move on.<br><br>'+
       '<b style="color:var(--text)">Everything stays on your device</b> — no servers, no accounts. Just localStorage, that\'s it.<br><br>'+
@@ -4918,7 +4918,7 @@ function renderDocsScreenLegacy(target){
       '📊 <b>Positions</b> — collateral, loan, crash simulator<br>'+
       '📓 <b>Journal</b> — capital flow history, P&L chart<br>'+
       '⚡ <b>Strategy</b> — is the strategy profitable right now, LP simulator<br>'+
-      '✈️ <b>Contact</b> — Telegram alerts on HF and price<br>'+
+      '✈️ <b>Contact</b> — author contacts<br>'+
       '📚 <b>Guide</b> — this page';
   html += s('linear-gradient(135deg,rgba(0,229,255,0.08),rgba(124,58,237,0.06))','var(--border)','⚡',
     ru ? 'Что это и зачем' : 'What this is and why', overviewBody);
@@ -5113,32 +5113,6 @@ function renderDocsScreenLegacy(target){
       'Uniswap v3 calculator — gives you honest P&L accounting for impermanent loss. Enter range, APR, size, exit price. You get: fees earned, IL lost, when you break even.<br><br>'+
       tip('Drag the yellow line up or down on the chart — that\'s the exit price. See P&L under different scenarios.');
   html += s('rgba(124,58,237,0.07)','var(--border)','⚡', ru ? 'Стратегия — анализ и LP симулятор' : 'Strategy — analysis & LP simulator', stratBody);
-
-  // ─── 8. TELEGRAM ──────────────────────────────────────────
-  var tgBody = ru
-    ? '<b style="color:var(--text)">Как подключить:</b><br>'+
-      '1. Найди <b style="color:var(--accent)">@DefiAnalytics2bot</b> в Telegram<br>'+
-      '2. Нажми /start<br>'+
-      '3. Введи свой @username в приложении → нажми «Подключить»<br>'+
-      '4. Проверь тест-уведомление<br><br>'+
-      '<b style="color:var(--text)">Три типа алертов:</b><br>'+
-      '• ❤️ <b>Health Factor</b> — пишет когда HF падает ниже твоего порога. Настрой порог 1.5 — будет предупреждение до ситуации когда уже поздно<br>'+
-      '• ⏱ <b>Прогноз HF</b> — считает по динамике цены залога через сколько часов HF достигнет 1.1. Алерт приходит заранее — пока ещё можно действовать<br>'+
-      '• 📍 <b>Выход из диапазона</b> — уведомляет когда цена актива вышла за границы Uniswap позиции. Комиссии перестали начисляться.<br>'+
-      '• 🎯 <b>Цена актива</b> — пробой заданного уровня вверх, вниз или в любую сторону<br><br>'+
-      note('Сервер на Render.com засыпает через 15 мин простоя. Первый алерт после паузы может опоздать на минуту — это нормально.')
-    : '<b style="color:var(--text)">How to connect:</b><br>'+
-      '1. Find <b style="color:var(--accent)">@DefiAnalytics2bot</b> in Telegram<br>'+
-      '2. Send /start<br>'+
-      '3. Enter your @username in the app → tap Connect<br>'+
-      '4. Check the test notification<br><br>'+
-      '<b style="color:var(--text)">Four alert types:</b><br>'+
-      '• ❤️ <b>Health Factor</b> — notifies when HF drops below your threshold. Set 1.5 — gives warning before it\'s too late<br>'+
-      '• ⏱ <b>HF Forecast</b> — calculates from collateral price dynamics how many hours until HF reaches 1.1. Alert arrives early — while you can still act<br>'+
-      '• 📍 <b>Out of range</b> — notifies when asset price exits Uniswap position bounds. Fees stopped accruing.<br>'+
-      '• 🎯 <b>Asset price</b> — breakout of a set level up, down, or either direction<br><br>'+
-      note('Server on Render.com sleeps after 15 min of inactivity. First alert after a pause may be a minute late — that\'s normal.');
-  html += s('rgba(0,136,204,0.07)','rgba(0,136,204,0.3)','🔔', ru ? 'Telegram алерты' : 'Telegram Alerts', tgBody);
 
   // ─── 9. ЧЕКЛИСТ ───────────────────────────────────────────
   var checks = ru ? [
@@ -7339,7 +7313,7 @@ function lpUpdateLang(){
 // ═══════════════════════════════════════════════════════════════
 // TELEGRAM ALERTS
 // ═══════════════════════════════════════════════════════════════
-var ALERT_SERVER = 'https://defi-alerts-server.onrender.com'; // ← заменить после деплоя
+var ALERT_SERVER = ''; // Telegram-алерты удалены; пуш-алерты идут через Cloudflare Worker + FCM
 
 var _tgConfig = {
   username: '', chatId: '', connected: false,
@@ -7501,6 +7475,7 @@ async function tgConnect(){
   }
   tgShowStatus('⏳ '+(lang==='ru'?'Подключаем...':'Connecting...'), 'info');
   try{
+    if(!ALERT_SERVER) throw new Error('telegram off');
     var r = await fetch(ALERT_SERVER+'/lookup/'+username);
     var d = await r.json();
     if(d.ok){
@@ -7539,7 +7514,7 @@ function tgShowStatus(msg, type){
 }
 
 async function tgApiSend(chatId, type, data){
-  if(!chatId || ALERT_SERVER.includes('YOUR-SERVER')) return false;
+  if(!chatId || !ALERT_SERVER) return false;
   try{
     var r = await fetch(ALERT_SERVER+'/alert', {
       method:'POST',

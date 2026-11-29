@@ -123,27 +123,17 @@
   <li>technical <strong>hints about your open loan positions</strong> (e.g. Compound market and Euler sub-account contract addresses) so that the server can check them efficiently</li>
 </ul>
 <p>The server uses this data <strong>only</strong> to check public blockchain and price data every 5 minutes and to send you a notification through <strong>Firebase Cloud Messaging</strong> (Google). It is not used for analytics, advertising or profiling, and it is not sold or shared with anyone other than the infrastructure providers needed to deliver the notification (Cloudflare, Google/Firebase).</p>
-<p><strong>Retention and deletion.</strong> The data is kept only while push alerts are on. Switching push off in the app deletes your subscription from the server. A subscription is also deleted automatically when Google reports that the device token is no longer valid (for example after the app is uninstalled) the next time the server tries to deliver a notification to it. You can also ask us to delete it by contacting us (section 11); please include the wallet address you used.</p>
+<p><strong>Retention and deletion.</strong> The data is kept only while push alerts are on. Switching push off in the app deletes your subscription from the server. A subscription is also deleted automatically when Google reports that the device token is no longer valid (for example after the app is uninstalled) the next time the server tries to deliver a notification to it. You can also ask us to delete it by contacting us (section 10); please include the wallet address you used.</p>
 <p>Without push enabled, none of this data is sent.</p>
 
-<h2>5. Telegram Integration (Optional)</h2>
-<p>The app includes an optional Telegram notification feature via the <strong>@DefiAnalytics2bot</strong> bot. If you choose to use this feature:</p>
-<ul>
-  <li>You provide your Telegram username to connect the bot; the app looks up your Telegram chat ID through the relay server</li>
-  <li>The bot sends alerts to your Telegram account (Health Factor drops, price levels, LP range exits). To deliver them, the alert text and your chat ID pass through the relay server</li>
-  <li>The relay server operates on the Render.com cloud service solely to relay alert messages</li>
-  <li>Your Telegram username is stored locally on your device</li>
-  <li>This feature is entirely optional and can be skipped</li>
-</ul>
-
-<h2>6. Cookies and Tracking</h2>
+<h2>5. Cookies and Tracking</h2>
 <p>DeFi Analytics does <strong>not use cookies</strong>, does not use analytics tools (Google Analytics, Firebase Analytics, etc.), and does not contain any advertising or third-party tracking scripts. Firebase Cloud Messaging is used only to deliver push notifications you have switched on (section 4).</p>
 <p>Data persistence is achieved solely through browser <code>localStorage</code>, which is local to your device and not accessible by any server.</p>
 
-<h2>7. Children's Privacy</h2>
+<h2>6. Children's Privacy</h2>
 <p>DeFi Analytics is intended for adults (18+) interested in decentralized finance. The app does not knowingly collect data from or target children under the age of 18.</p>
 
-<h2>8. Security</h2>
+<h2>7. Security</h2>
 <p>The app stores your settings and journal locally and transmits only public wallet addresses (and, for push alerts, the data in section 4); it never handles private keys, so the security risk is minimal. However, users should be aware:</p>
 <ul>
   <li>Never enter your private key or seed phrase anywhere in this app — it is not required and should never be shared</li>
@@ -151,13 +141,13 @@
   <li>Price and position data is sourced from third-party APIs and may occasionally be inaccurate</li>
 </ul>
 
-<h2>9. Disclaimer</h2>
+<h2>8. Disclaimer</h2>
 <p>DeFi Analytics is an <strong>informational tool only</strong>. It does not provide financial, investment, tax or legal advice and is not a recommendation to buy, sell, borrow or hold any asset. Health Factor values, liquidation prices, simulations and valuations are estimates based on third-party data and simplified models; they can be delayed, incomplete or wrong, and some positions or protocols may not be shown. Push alerts depend on third-party services, networks and your phone's settings and <strong>may be delayed or not delivered</strong>, so do not rely on them as your only safeguard against liquidation. DeFi involves a risk of loss, including total loss. Always verify important decisions in the official protocol interfaces and consult a qualified advisor if needed. The app is provided "as is", without warranties.</p>
 
-<h2>10. Changes to This Policy</h2>
+<h2>9. Changes to This Policy</h2>
 <p>This privacy policy may be updated occasionally. The "Last updated" date at the top of this page will reflect any changes. Continued use of the app after changes constitutes acceptance of the updated policy.</p>
 
-<h2>11. Contact</h2>
+<h2>10. Contact</h2>
 <p>If you have questions about this privacy policy or the app, please contact:</p>
 <div class="card">
   <div class="card-title">Yurii Losev — Developer</div>
