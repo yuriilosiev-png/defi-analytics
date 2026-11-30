@@ -13763,9 +13763,19 @@ function _renderGmsol(){
     if(!ok.length) return;              // нечем заменить — оставляем как есть
     arr.length = 0; ok.forEach(function(u){ arr.push(u); });
   }
+  // второй/третий рабочий Ethereum RPC (проверены eth_call 2026-11-30): запасные к publicnode
+  var ETH_EXTRA = ['https://eth.drpc.org','https://gateway.tenderly.co/public/mainnet','https://rpc.mevblocker.io'];
+  function addEth(arr){
+    if(!Array.isArray(arr)) return;
+    if(!arr.some(function(u){ return /ethereum\.publicnode\.com/.test(String(u)); })) return;
+    ETH_EXTRA.forEach(function(u){ if(arr.indexOf(u) < 0) arr.push(u); });
+  }
   try{ Object.keys(AAVE_NETWORKS).forEach(function(k){ clean(AAVE_NETWORKS[k].rpc, k); }); }catch(e){}
   try{ Object.keys(_NATIVE_RPC).forEach(function(k){ clean(_NATIVE_RPC[k].rpcs, k); }); }catch(e){}
   try{ UNI_V3_CHAINS.forEach(function(c){ clean(c.rpc, c.name); }); }catch(e){}
+  try{ Object.keys(AAVE_NETWORKS).forEach(function(k){ addEth(AAVE_NETWORKS[k].rpc); }); }catch(e){}
+  try{ Object.keys(_NATIVE_RPC).forEach(function(k){ addEth(_NATIVE_RPC[k].rpcs); }); }catch(e){}
+  try{ UNI_V3_CHAINS.forEach(function(c){ addEth(c.rpc); }); }catch(e){}
   try{ _ankrGetBalances = async function(){ return null; }; }catch(e){}
 })();
 </script>
