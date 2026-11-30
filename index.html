@@ -11024,7 +11024,8 @@ function hxUpdateHome(){
   // hero: Δ по чистой стоимости
   var dEl = document.getElementById('home_delta');
   var d = (baseNet !== null && (st.total !== 0)) ? net - baseNet - flowAdj : null;
-  var pct = (d !== null && Math.abs(baseNet) > 0.01) ? d/Math.abs(baseNet)*100 : 0;
+  var pctBase = (baseNet !== null) ? Math.abs(baseNet) + Math.max(flowAdj, 0) : 0;
+  var pct = (d !== null && pctBase > 0.01) ? d/pctBase*100 : 0;
   if(dEl){
     if(d === null || (!rec && hist.length < 2 && Math.abs(d) < 0.005)){
       dEl.className = 'hero-delta neu hx-amt'; dEl.textContent = hxL('история копится…','history is building…');
