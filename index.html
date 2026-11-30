@@ -13770,5 +13770,103 @@ function _renderGmsol(){
 })();
 </script>
 
+<script>
+/* ── Сверка: журнал кошельков vs живые балансы ── */
+(function(){
+  var RECON_SKIP=/^(variabledebt|stabledebt)|^a(arb|eth|bas|opt|pol|gno|ava)[a-z0-9]+$/i;
+  function ru(){ try{ return jwRu(); }catch(e){ return true; } }
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function fmt(v){ var a=Math.abs(v); return a>=1000?v.toFixed(1):a>=1?v.toFixed(4):a===0?'0':v.toPrecision(3); }
+  function lowAddr(a){ return /^0x/.test(a)?a.toLowerCase():a; }
+  async function liveSolana(addr){
+    var j=await jwGet('https://api.helius.xyz/v0/addresses/'+addr+'/balances?api-key='+HELIUS_KEY);
+    var out=[]; var nat=parseFloat(j.nativeBalance||0); var sol=nat>1e6?nat/1e9:nat;
+    out.push({ch:'Solana',sym:'SOL',amt:sol,tol:0.02,usdU:0});
+    (j.tokens||[]).forEach(function(t){
+      var dec=Number(t.decimals||0), a=Number(t.amount||0)/Math.pow(10,dec); if(!(a>0)) return;
+      var s=JW_SOL_MINT[t.mint]; s=s?s.toUpperCase():('MINT:'+String(t.mint||'').slice(0,4)).toUpperCase();
+      out.push({ch:'Solana',sym:s,amt:a,usdU:JW_STABLE[s.toLowerCase()]?1:0});
+    });
+    return out;
+  }
+  async function liveEvm(addr){
+    var out=[], errs=0;
+    await Promise.all(JW_CHAINS.map(async function(ch){
+      try{
+        var base='https://'+ch.host+'/api/v2/addresses/'+addr;
+        var ad=await jwGet(base), tb=await jwGet(base+'/token-balances');
+        var nb=Number(ad.coin_balance||0)/1e18;
+        out.push({ch:ch.n,sym:ch.nat,amt:nb,usdU:Number(ad.exchange_rate||0),tol:0.0005});
+        (Array.isArray(tb)?tb:[]).forEach(function(t){
+          var tk=t.token||{}; if(tk.type!=='ERC-20') return;
+          var sym=String(tk.symbol||'').toUpperCase(); if(!sym||RECON_SKIP.test(sym)) return;
+          var a=Number(t.value||0)/Math.pow(10,Number(tk.decimals||18)); if(!(a>0)) return;
+          var u=Number(tk.exchange_rate||0); if(JW_STABLE[sym.toLowerCase()]) u=1;
+          out.push({ch:ch.n,sym:sym,amt:a,usdU:u});
+        });
+      }catch(e){ errs++; out.push({ch:ch.n,err:String(e&&e.message||e)}); }
+    }));
+    return out;
+  }
+  window.jwReconRun=async function(){
+    var box=document.getElementById('jw_recon_body'), btn=document.getElementById('jw_recon_btn'); if(!box) return;
+    if(btn) btn.disabled=true; box.innerHTML='<div style="color:var(--muted2);font-size:12px">'+(ru()?'Читаю балансы…':'Reading balances…')+'</div>';
+    try{
+      var wallets=jwWallets(), ents=getJrnEntries().filter(function(e){ return e.source==='wallet'&&e.wa&&e.sym; });
+      var jr={}; ents.forEach(function(e){
+        var k=lowAddr(e.wa)+'|'+e.ch+'|'+String(e.sym).toUpperCase(); var a=Number(e.amt)||0;
+        jr[k]=(jr[k]||0)+(e.type==='deposit'?a:-a);
+      });
+      var html='', okN=0, badN=0, errN=0;
+      for(var wi=0;wi<wallets.length;wi++){
+        var w=wallets[wi], me=lowAddr(w.addr), isSol=!/^0x/.test(w.addr);
+        var live; try{ live=isSol?await liveSolana(me):await liveEvm(me); }catch(e){ live=[{ch:'—',err:String(e&&e.message||e)}]; }
+        var rows={}; 
+        live.forEach(function(l){ if(l.err){ errN++; return; } rows[me+'|'+l.ch+'|'+l.sym]={ch:l.ch,sym:l.sym,live:l.amt,j:0,u:l.usdU,tol:l.tol}; });
+        Object.keys(jr).forEach(function(k){
+          if(k.indexOf(me+'|')!==0) return; var p=k.split('|');
+          if(!rows[k]) rows[k]={ch:p[1],sym:p[2],live:0,j:0,u:JW_STABLE[p[2].toLowerCase()]?1:0};
+          rows[k].j=jr[k];
+        });
+        var list=[]; 
+        Object.keys(rows).forEach(function(k){
+          var r=rows[k], diff=r.live-r.j;
+          var tol=r.tol!==undefined?r.tol:(r.u>0?0.5/r.u:Math.max(Math.abs(r.live),Math.abs(r.j))*0.01);
+          if(r.u>0 && Math.max(Math.abs(r.live),Math.abs(r.j))*r.u<1 && Math.abs(diff)*r.u<1) return;   // пыль <$1
+          if(!r.j && !r.u && !(r.live>0 && 0)) { /* без цены и без записей — спам-токен */ if(r.live>0 && !(r.u>0)) return; }
+          r.diff=diff; r.ok=Math.abs(diff)<=tol; list.push(r);
+        });
+        list.sort(function(a,b){ return (a.ok-b.ok)||a.ch.localeCompare(b.ch); });
+        list.forEach(function(r){ if(r.ok) okN++; else badN++; });
+        html+='<div style="font-size:11px;color:var(--accent);font-family:\'Space Mono\',monospace;margin:10px 0 4px">'+esc(w.label||(me.slice(0,6)+'…'+me.slice(-4)))+'</div>';
+        if(!list.length) html+='<div style="font-size:12px;color:var(--muted2)">'+(ru()?'нет данных':'no data')+'</div>';
+        list.forEach(function(r){
+          var col=r.ok?'var(--green)':'#f59e0b';
+          html+='<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)">'
+            +'<span style="color:var(--text)">'+(r.ok?'✓':'⚠')+' '+esc(r.sym)+' <span style="color:var(--muted2)">· '+esc(r.ch)+'</span></span>'
+            +'<span style="font-family:\'Space Mono\',monospace;text-align:right;color:'+col+'">'+(ru()?'журнал ':'journal ')+fmt(r.j)+' / '+(ru()?'на кошельке ':'wallet ')+fmt(r.live)+(r.ok?'':' (Δ '+(r.diff>0?'+':'')+fmt(r.diff)+')')+'</span></div>';
+        });
+      }
+      var head='<div style="font-size:13px;font-weight:700;margin-bottom:2px;color:'+(badN?'#f59e0b':'var(--green)')+'">'+(badN?('⚠ '+(ru()?'расхождений: ':'mismatches: ')+badN+' · '):'✓ ')+(ru()?'сходится: ':'matched: ')+okN+(errN?' · '+(ru()?'ошибок сети: ':'network errors: ')+errN:'')+'</div>';
+      var note='<div style="font-size:10.5px;color:var(--muted2);margin-top:8px;line-height:1.4">'+(ru()
+        ?'Δ>0 — на кошельке больше, чем в журнале (переводы через контракты, старая история, пыль, награды). Δ<0 — в журнале больше (комиссии, обрезанная история). Сумма «журнал» считается по всем записям, включая свои кошельки и протоколы.'
+        :'Δ>0 — wallet holds more than journal (contract transfers, old history, dust, rewards). Δ<0 — journal holds more (fees, truncated history). Journal sum includes own-wallet and protocol rows.')+'</div>';
+      box.innerHTML=head+html+note;
+    }catch(e){ box.innerHTML='<div style="color:#ff5a6a;font-size:12px">'+esc(e&&e.message||e)+'</div>'; }
+    finally{ if(btn) btn.disabled=false; }
+  };
+  function mount(){
+    if(document.getElementById('jw_recon')) return;
+    var l=document.getElementById('jrn_entries_list'); if(!l||!l.parentNode) return;
+    var d=document.createElement('div'); d.id='jw_recon';
+    d.style.cssText='background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:10px';
+    d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;font-weight:700" id="jw_recon_t">'+(ru()?'🔎 Сверка с кошельком':'🔎 Wallet reconciliation')+'</span>'
+      +'<button id="jw_recon_btn" onclick="jwReconRun()" style="background:rgba(0,229,255,0.08);border:1px solid rgba(0,229,255,0.2);border-radius:8px;padding:5px 12px;color:var(--accent);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer">'+(ru()?'Сверить':'Check')+'</button></div>'
+      +'<div id="jw_recon_body" style="margin-top:6px"></div>';
+    l.parentNode.insertBefore(d,l);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount); else mount();
+})();
+</script>
 </body>
 </html>
