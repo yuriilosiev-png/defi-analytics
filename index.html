@@ -13887,5 +13887,46 @@ function _renderGmsol(){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount); else mount();
 })();
 </script>
+<script>
+/* ── Пуш при первом запуске: мягкий запрос перед системным диалогом ── */
+(function(){
+  function ru(){ try{ return alRu(); }catch(e){ return true; } }
+  function seen(){ try{ return localStorage.getItem('defi_push_ask')==='1'; }catch(e){ return true; } }
+  function mark(){ try{ localStorage.setItem('defi_push_ask','1'); }catch(e){} }
+  function close(){ var o=document.getElementById('push-ask'); if(o) o.remove(); }
+  window.pushAskYes=function(){ mark(); close(); try{ alEnable(); }catch(e){} };
+  window.pushAskLater=function(){ mark(); close(); };
+  function show(){
+    if(document.getElementById('push-ask')) return;
+    var r=ru(), o=document.createElement('div'); o.id='push-ask';
+    o.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(5,8,19,.78);display:flex;align-items:flex-end;justify-content:center;padding:0 12px calc(16px + env(safe-area-inset-bottom))';
+    o.innerHTML='<div style="width:100%;max-width:420px;background:linear-gradient(160deg,#16224f,#0a1233);border:1px solid rgba(125,160,255,.3);border-radius:22px;padding:20px 18px;color:#e2e8f7;box-shadow:0 10px 40px rgba(0,0,0,.5)">'
+      +'<div style="font-size:34px;margin-bottom:6px">🔔</div>'
+      +'<div style="font-size:17px;font-weight:800;margin-bottom:6px">'+(r?'Включить уведомления?':'Enable notifications?')+'</div>'
+      +'<div style="font-size:13px;line-height:1.55;color:#b7c3e6;margin-bottom:16px">'+(r
+        ?'Приложение пришлёт пуш, если Health Factor позиции упадёт ниже заданного порога или цена достигнет уровня — даже когда оно закрыто. Это можно настроить на вкладке «Алерты».'
+        :'The app will send a push when a position\'s Health Factor drops below your threshold or a price hits your level — even when closed. You can configure this in the Alerts tab.')+'</div>'
+      +'<button onclick="pushAskYes()" style="width:100%;padding:13px;border-radius:14px;border:0;background:linear-gradient(135deg,#22f09a,#00e5ff);color:#04121f;font:800 14px inherit;font-family:inherit;cursor:pointer;margin-bottom:8px">'+(r?'Включить':'Enable')+'</button>'
+      +'<button onclick="pushAskLater()" style="width:100%;padding:11px;border-radius:14px;border:1px solid rgba(125,160,255,.3);background:transparent;color:#9fb0d8;font:600 13px inherit;font-family:inherit;cursor:pointer">'+(r?'Позже':'Later')+'</button></div>';
+    document.body.appendChild(o);
+  }
+  function boot(){
+    setTimeout(function(){
+      try{
+        var b=alBridge(); if(!b) return;            // только в установленном приложении
+        alStatusNative();
+        if(_al.off) return;
+        if(_al.perm){                                 // разрешение уже есть (переустановка и т.п.), но токена нет — молча получаем
+          if(_al.fb && !_al.token){ try{ b.requestPushToken(); }catch(e){} }
+          return;
+        }
+        if(seen()) return;
+        show();
+      }catch(e){}
+    },3500);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
+})();
+</script>
 </body>
 </html>
