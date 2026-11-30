@@ -10857,9 +10857,12 @@ function hxState(){
 function hxRecord(st){
   if(!(Math.abs(st.total) > 0.5)) return;
   try{
+    if(typeof _walletLoading!=='undefined' && _walletLoading) return;     // не пишем снимок, пока кошелёк догружается (неполный состав = ложная прибыль)
     var a = hxHist(), last = a[a.length-1], now = Date.now();
-    if(last && now - last.ts < 30*60*1000) return;
-    a.push({ts:now, t:+st.total.toFixed(2), l:+st.loan.toFixed(2), h:+st.hf.toFixed(3)});
+    var curA = ''; try{ curA = String((typeof _walletAddress!=='undefined' && _walletAddress) || localStorage.getItem('defi_wallet_addr') || '').toLowerCase(); }catch(e2){}
+    if(last && last.a && curA && last.a !== curA) a = [];                // другой кошелёк — история с чистого листа
+    if(a.length && now - a[a.length-1].ts < 30*60*1000) return;
+    a.push({ts:now, t:+st.total.toFixed(2), l:+st.loan.toFixed(2), h:+st.hf.toFixed(3), a:curA});
     if(a.length > 1200) a = a.filter(function(p,i){ return i%2===0 || i > a.length/2; });
     localStorage.setItem('defi_hx_hist', JSON.stringify(a));
   }catch(e){}
