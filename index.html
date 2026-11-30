@@ -13733,5 +13733,28 @@ function _renderGmsol(){
 })();
 </script>
 
+<script>
+// ══════════════════════════════════════════════════════════════
+// Чистка списков RPC: публичные узлы, которые больше не отвечают без ключа
+// (Ankr, llamarpc, cloudflare-eth, meowrpc, polygon-rpc), убираем — запросы не тратят время на заведомо мёртвые адреса.
+// Ankr multichain тоже требует ключ: отключаем, баланс идёт через RPC + Blockscout.
+// ══════════════════════════════════════════════════════════════
+(function(){
+  var DEAD = /rpc\.ankr\.com|llamarpc\.com|cloudflare-eth\.com|meowrpc\.com|polygon-rpc\.com/;
+  var FALLBACK = { eth:'https://ethereum.publicnode.com', ethereum:'https://ethereum.publicnode.com', polygon:'https://polygon.publicnode.com' };
+  function clean(arr, key){
+    if(!Array.isArray(arr)) return;
+    var ok = arr.filter(function(u){ return !DEAD.test(String(u)); });
+    if(!ok.length && FALLBACK[key]) ok = [FALLBACK[key]];
+    if(!ok.length) return;              // нечем заменить — оставляем как есть
+    arr.length = 0; ok.forEach(function(u){ arr.push(u); });
+  }
+  try{ Object.keys(AAVE_NETWORKS).forEach(function(k){ clean(AAVE_NETWORKS[k].rpc, k); }); }catch(e){}
+  try{ Object.keys(_NATIVE_RPC).forEach(function(k){ clean(_NATIVE_RPC[k].rpcs, k); }); }catch(e){}
+  try{ UNI_V3_CHAINS.forEach(function(c){ clean(c.rpc, c.name); }); }catch(e){}
+  try{ _ankrGetBalances = async function(){ return null; }; }catch(e){}
+})();
+</script>
+
 </body>
 </html>
