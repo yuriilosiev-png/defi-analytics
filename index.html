@@ -10987,10 +10987,12 @@ function hxBuildSeries(st, range){
 
 // накопленные внешние вводы/выводы (журнал, kind 'ext') до момента ts — чтобы P&L не считал пополнение прибылью
 function hxFlowCum(ts){
-  var sum = 0;
+  var sum = 0, cur = '';
+  try{ cur = String((typeof _walletAddress!=='undefined' && _walletAddress) || localStorage.getItem('defi_wallet_addr') || '').trim().toLowerCase(); }catch(er){}
   try{
     getJrnEntries().forEach(function(e){
       if(typeof jwCounted==='function' && !jwCounted(e)) return;
+      if(e.source==='wallet' && e.wa && cur && String(e.wa).toLowerCase()!==cur) return;   // портфель на главной = загруженный кошелёк
       var t = new Date(e.ts || e.date || 0).getTime(); if(!t || t > ts) return;
       var a = parseFloat(e.amountUSD||e.amount)||0;
       if(e.type==='deposit') sum += a; else if(e.type==='withdraw') sum -= a;
@@ -11000,6 +11002,8 @@ function hxFlowCum(ts){
 }
 // ── обновление главной ──
 function hxUpdateHome(){
+  // одноразово: старая история снимков писалась без GLV/GM и с другим составом — сбрасываем, чтобы не было ложной прибыли
+  try{ if(!localStorage.getItem('defi_hx_mig2')){ localStorage.removeItem('defi_hx_hist'); localStorage.setItem('defi_hx_mig2','1'); } }catch(er){}
   var st = hxState();
   hxRecord(st);
   var net = st.net;                       // «Стоимость портфеля» уже = залог + пулы − займ
