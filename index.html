@@ -11006,7 +11006,7 @@ function hxFlowCum(ts){
 // ── обновление главной ──
 function hxUpdateHome(){
   // одноразово: старая история снимков писалась без GLV/GM и с другим составом — сбрасываем, чтобы не было ложной прибыли
-  try{ if(!localStorage.getItem('defi_hx_mig2')){ localStorage.removeItem('defi_hx_hist'); localStorage.setItem('defi_hx_mig2','1'); } }catch(er){}
+  try{ if(!localStorage.getItem('defi_hx_mig3')){ localStorage.removeItem('defi_hx_hist'); localStorage.setItem('defi_hx_mig3','1'); } }catch(er){}
   var st = hxState();
   hxRecord(st);
   var net = st.net;                       // «Стоимость портфеля» уже = залог + пулы − займ
@@ -13702,6 +13702,8 @@ async function _gmsolLoad(addr){
   }
   return _walletGmsol;
 }
+// по решению пользователя GLV/GM показываем, но в итог портфеля не включаем (включается флагом defi_gmsol_total=1)
+function gmsolInTotal(){ try{ return localStorage.getItem('defi_gmsol_total')==='1'; }catch(e){ return false; } }
 function getGmsolUSD(){
   var g = _walletGmsol; if(!g || !g.items) return 0;
   return g.items.reduce(function(s,i){ return s + (i.usd > 0 ? i.usd : 0); }, 0);
@@ -13713,7 +13715,7 @@ function _renderGmsol(){
   var sep = document.createElement('div');
   sep.style.cssText = 'margin:12px 0 8px;display:flex;align-items:center;gap:8px';
   sep.innerHTML = '<div style="flex:1;height:1px;background:rgba(255,140,66,0.3)"></div>'+
-    '<span style="font-size:10px;color:rgba(255,140,66,0.95);font-family:\'Space Mono\',monospace;font-weight:700;text-transform:uppercase;letter-spacing:1px">🟣 GMX Solana · GMTrade</span>'+
+    '<span style="font-size:10px;color:rgba(255,140,66,0.95);font-family:\'Space Mono\',monospace;font-weight:700;text-transform:uppercase;letter-spacing:1px">🟣 GMX Solana · GMTrade'+(gmsolInTotal()?'':' · '+(jwRu()?'не в итоге':'not in total'))+'</span>'+
     '<div style="flex:1;height:1px;background:rgba(255,140,66,0.3)"></div>';
   poolsEl.appendChild(sep);
   g.items.forEach(function(it){
@@ -13725,7 +13727,7 @@ function _renderGmsol(){
       '<div style="font-size:10px;color:var(--muted2);font-family:\'Space Mono\',monospace">'+it.kind+' · '+amt+(it.price > 0 ? ' × $'+it.price.toFixed(4) : '')+'</div></div>'+
       '<div style="font-family:\'Space Mono\',monospace;font-size:14px;font-weight:700;color:#ff8c42">'+(it.usd > 0 ? '$'+it.usd.toFixed(2) : '—')+'</div>';
     poolsEl.appendChild(c);
-    if(poolsTotEl && it.usd > 0){
+    if(poolsTotEl && it.usd > 0 && gmsolInTotal()){
       var cur = parseFloat((poolsTotEl.textContent||'0').replace(/[^0-9.\-]/g,''))||0;
       poolsTotEl.textContent = '$'+(cur+it.usd).toFixed(2);
     }
@@ -13740,7 +13742,7 @@ function _renderGmsol(){
     try{ return fn(); }finally{ if(saved) d.tokens = saved; }
   }
   _renderWalletSolana = function(){ _withoutGm(_origRender); _renderGmsol(); };
-  getSolanaWalletUSD  = function(){ return _withoutGm(_origUSD) + getGmsolUSD(); };
+  getSolanaWalletUSD  = function(){ return _withoutGm(_origUSD) + (gmsolInTotal() ? getGmsolUSD() : 0); };
   walletLoadSolana = async function(addr){
     await _gmsolLoad(addr);
     var ok = await _origLoad(addr);
