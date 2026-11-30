@@ -11198,12 +11198,12 @@ window.onload = function(){
 
 // ══════════════════════════════════════════════════════════════
 // SOLANA — баланс и DeFi позиции
-// 1. Helius API (ce08d37d-c077-48c0-b2a9-89063d48d897)
+// 1. Helius API (9d500700-c011-4ada-865b-c23d641f4ba7)
 // 2. DefiLlama как fallback
 // ══════════════════════════════════════════════════════════════
 var _walletSolanaData = null;
 var _walletEVMData    = null; // ankrResult для EVM кошелька (нативный баланс)
-var HELIUS_KEY = 'ce08d37d-c077-48c0-b2a9-89063d48d897';
+var HELIUS_KEY = '9d500700-c011-4ada-865b-c23d641f4ba7';
 
 var SOL_RPCS=['https://mainnet.helius-rpc.com/?api-key='+HELIUS_KEY,'https://solana-rpc.publicnode.com','https://solana.drpc.org','https://api.mainnet-beta.solana.com'];
 function _solRpcName(u){ return String(u).replace('https://','').split('?')[0]; }
