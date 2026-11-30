@@ -13928,5 +13928,54 @@ function _renderGmsol(){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
 </script>
+<script id="hx-langfix">
+/* Доперевод статичных строк (RU⇄EN): всё, что не покрыто t()/renderStaticTexts */
+(function(){
+  var P=[
+    ['Учитывать позиции Uniswap/GMX в стоимости портфеля','Include Uniswap/GMX positions in portfolio value'],
+    ['🔍 Проверить подключение GMX / Uniswap','🔍 Check GMX / Uniswap connection'],
+    ['Кошелёк → журнал','Wallet → journal'],
+    ['Импорт переводов: «Внесено» и «Снято»','Import transfers: “Deposited” and “Withdrawn”'],
+    ['Импорт','Import'],['Обновить','Refresh'],['Детали','Details'],
+    ['📭 Нет снапшотов.','📭 No snapshots.'],
+    ['Загрузи сохранённый кошелёк — данные запишутся автоматически.','Load a saved wallet — data will be recorded automatically.'],
+    ['🔎 Сверка с кошельком','🔎 Wallet reconciliation'],['Сверить','Check'],
+    ['Анализируйте результаты и улучшайте стратегию','Analyze results and improve your strategy'],
+    ['Настройки','Settings'],['Рекомендация','Recommendation'],['ПРОТОКОЛ','PROTOCOL'],
+    ['v3: концентрированная ликвидность, NFT позиции, фиксированные fee tiers','v3: concentrated liquidity, NFT positions, fixed fee tiers'],
+    ['— нет данных','— no data'],
+    ['Выход из диапазона','Range exit'],['Uniswap пул вышел из диапазона','Uniswap pool went out of range'],
+    ['+ Уровень','+ Level'],
+    ['Нажми «+ Добавить уровень» чтобы создать алерт','Tap “+ Add level” to create an alert'],
+    ['Нажми «+ Уровень» чтобы создать алерт','Tap “+ Level” to create an alert']
+  ];
+  var A=[['Скрыть суммы','Hide amounts'],['Сбросить всё','Reset all']];
+  var toEn={},toRu={};
+  P.forEach(function(x){ toEn[x[0]]=x[1]; toRu[x[1]]=x[0]; });
+  function isRu(){ try{ return lang==='ru'; }catch(e){ return true; } }
+  function apply(){
+    try{
+      var m=isRu()?toRu:toEn, w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null), n, list=[];
+      while((n=w.nextNode())){ var pt=n.parentNode&&n.parentNode.tagName; if(pt==='SCRIPT'||pt==='STYLE') continue; list.push(n); }
+      list.forEach(function(n){
+        var raw=n.nodeValue, tr=raw.trim(); if(!tr) return;
+        var to=m[tr]; if(to===undefined) return;
+        n.nodeValue=raw.replace(tr,to);
+      });
+      var am={}; A.forEach(function(x){ if(isRu()) am[x[1]]=x[0]; else am[x[0]]=x[1]; });
+      ['aria-label','title'].forEach(function(at){
+        document.querySelectorAll('['+at+']').forEach(function(e){ var v=e.getAttribute(at); if(am[v]) e.setAttribute(at,am[v]); });
+      });
+    }catch(e){}
+  }
+  window.hxLangFix=apply;
+  var _tl=window.toggleLang;
+  if(typeof _tl==='function'){ window.toggleLang=function(){ var r=_tl.apply(this,arguments); try{ if(typeof alRender==='function') alRender(); }catch(e){} apply(); setTimeout(apply,400); return r; }; }
+  var _st=window.switchTab;
+  if(typeof _st==='function'){ window.switchTab=function(){ var r=_st.apply(this,arguments); setTimeout(apply,60); return r; }; }
+  function boot(){ apply(); setTimeout(apply,800); setTimeout(apply,3000); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
+})();
+</script>
 </body>
 </html>
