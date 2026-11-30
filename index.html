@@ -10985,13 +10985,26 @@ function hxBuildSeries(st, range){
   return {N:N, H:hasHF ? H : [], T:T};
 }
 
+// накопленные внешние вводы/выводы (журнал, kind 'ext') до момента ts — чтобы P&L не считал пополнение прибылью
+function hxFlowCum(ts){
+  var sum = 0;
+  try{
+    getJrnEntries().forEach(function(e){
+      if(typeof jwCounted==='function' && !jwCounted(e)) return;
+      var t = new Date(e.ts || e.date || 0).getTime(); if(!t || t > ts) return;
+      var a = parseFloat(e.amountUSD||e.amount)||0;
+      if(e.type==='deposit') sum += a; else if(e.type==='withdraw') sum -= a;
+    });
+  }catch(er){}
+  return sum;
+}
 // ── обновление главной ──
 function hxUpdateHome(){
   var st = hxState();
   hxRecord(st);
   var net = st.net;                       // «Стоимость портфеля» уже = залог + пулы − займ
   var hist = hxHist(), now = Date.now(), days = HX_RANGES[_hxRange], from = now - days*864e5;
-  var seriesNet = [], seriesHF = [], baseNet = null, partial = false, spanDays = 0, srcNote = '';
+  var seriesNet = [], seriesHF = [], baseNet = null, partial = false, spanDays = 0, srcNote = ''; var flowAdj = 0;
   var rec = net > 0 || st.total > 0 ? hxBuildSeries(st, _hxRange) : null;
   if(rec && !rec.loading){
     seriesNet = rec.N; seriesHF = rec.H; baseNet = rec.N[0];
@@ -11001,16 +11014,16 @@ function hxUpdateHome(){
     var base = null;
     for(var i=0;i<hist.length;i++){ if(hist[i].ts <= from) base = hist[i]; else break; }
     if(!base && hist.length){ base = hist[0]; partial = true; }
-    hist.forEach(function(p){ if(p.ts >= from || p===base){ seriesNet.push(p.t); if(p.h > 0) seriesHF.push(p.h); } });
-    if(st.total !== 0) seriesNet.push(net);
+    hist.forEach(function(p){ if(p.ts >= from || p===base){ seriesNet.push(p.t - hxFlowCum(p.ts)); if(p.h > 0) seriesHF.push(p.h); } });
+    if(st.total !== 0) seriesNet.push(net - hxFlowCum(now));
     if(st.hf > 0) seriesHF.push(st.hf);
-    if(base){ baseNet = base.t; spanDays = Math.max(1, Math.round((now - base.ts)/864e5)); }
+    if(base){ baseNet = base.t; flowAdj = hxFlowCum(now) - hxFlowCum(base.ts); spanDays = Math.max(1, Math.round((now - base.ts)/864e5)); }
     srcNote = (rec && rec.loading) ? hxL('загружаю цены за период…','loading prices for the period…') : hxL('по накопленной истории приложения','from app history');
   }
 
   // hero: Δ по чистой стоимости
   var dEl = document.getElementById('home_delta');
-  var d = (baseNet !== null && (st.total !== 0)) ? net - baseNet : null;
+  var d = (baseNet !== null && (st.total !== 0)) ? net - baseNet - flowAdj : null;
   var pct = (d !== null && Math.abs(baseNet) > 0.01) ? d/Math.abs(baseNet)*100 : 0;
   if(dEl){
     if(d === null || (!rec && hist.length < 2 && Math.abs(d) < 0.005)){
