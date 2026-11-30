@@ -4522,8 +4522,8 @@ function _renderWalletUniPositions(poolsEl, poolsTotEl){
     var pairName = p.sym0 + '/' + p.sym1;
     var feeStr = (p.fee*100).toFixed(p.fee<0.1?2:p.fee<1?1:0) + '%';
     var rangeBadge = inRange
-      ? '<span style="background:rgba(16,185,129,0.15);color:var(--green);border:1px solid rgba(16,185,129,0.3);border-radius:20px;padding:2px 8px;font-size:9px;font-weight:700">✅ В диапазоне</span>'
-      : '<span style="background:rgba(239,68,68,0.12);color:var(--red);border:1px solid rgba(239,68,68,0.3);border-radius:20px;padding:2px 8px;font-size:9px;font-weight:700">⚠️ Вне диапазона</span>';
+      ? '<span style="background:rgba(16,185,129,0.15);color:var(--green);border:1px solid rgba(16,185,129,0.3);border-radius:20px;padding:2px 8px;font-size:9px;font-weight:700">✅ '+(lang==='ru'?'В диапазоне':'In range')+'</span>'
+      : '<span style="background:rgba(239,68,68,0.12);color:var(--red);border:1px solid rgba(239,68,68,0.3);border-radius:20px;padding:2px 8px;font-size:9px;font-weight:700">⚠️ '+(lang==='ru'?'Вне диапазона':'Out of range')+'</span>';
 
     // Диапазон цен
     var rangeStr = '—';
@@ -4569,11 +4569,11 @@ function _renderWalletUniPositions(poolsEl, poolsTotEl){
       '</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">' +
         '<div style="background:rgba(0,0,0,0.2);border-radius:8px;padding:7px 10px">' +
-          '<div style="font-size:9px;color:var(--muted2);margin-bottom:2px">ДИАПАЗОН</div>' +
+          '<div style="font-size:9px;color:var(--muted2);margin-bottom:2px">'+(lang==='ru'?'ДИАПАЗОН':'RANGE')+'</div>' +
           '<div style="font-family:\'Space Mono\',monospace;font-size:11px;font-weight:700;color:var(--text)">' + rangeStr + '</div>' +
         '</div>' +
         '<div style="background:rgba(0,0,0,0.2);border-radius:8px;padding:7px 10px">' +
-          '<div style="font-size:9px;color:var(--muted2);margin-bottom:2px">ТЕКУЩАЯ</div>' +
+          '<div style="font-size:9px;color:var(--muted2);margin-bottom:2px">'+(lang==='ru'?'ТЕКУЩАЯ':'CURRENT')+'</div>' +
           '<div style="font-family:\'Space Mono\',monospace;font-size:11px;font-weight:700;color:var(--accent)">' + curStr + '</div>' +
         '</div>' +
       '</div>' +
@@ -12218,7 +12218,7 @@ async function jwImport(manual){
     var skipC=0; results.forEach(function(r){skipC+=r.skipContract||0;});
     var used=results.filter(function(r){return !r.err&&r.rows.length;}).map(function(r){return r.wl+': '+r.chain.n;});
     var d=new Date(), hh=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
-    jwSet('jw_title','Кошелёк → журнал · '+JW_BUILD.slice(3));
+    jwSet('jw_title',(ru?'Кошелёк → журнал':'Wallet → journal')+' · '+JW_BUILD.slice(3));
     jwSet('jw_status',(ru?'Обновлено ':'Updated ')+hh+' · '+(ru?'новых: ':'new: ')+added+' ('+(ru?'внесено ':'in ')+dep+', '+(ru?'снято ':'out ')+wd+') · '+(ru?'кошельков: ':'wallets: ')+wallets.length);
     var log=[]; if(used.length) log.push((ru?'сети: ':'chains: ')+used.join(', ')); else log.push(ru?'переводов не найдено':'no transfers found');
     if(skipC) log.push((ru?'пропущено переводов с контрактами: ':'skipped contract transfers: ')+skipC);
