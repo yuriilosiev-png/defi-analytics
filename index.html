@@ -537,6 +537,9 @@ body {
   user-select: none;
 }
 .lang-flag:active { opacity: 0.7; transform: scale(0.93); }
+.help-q{width:22px;height:22px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--accent);font-size:12px;font-weight:700;line-height:1;cursor:pointer;flex-shrink:0;margin-left:6px;padding:0;touch-action:manipulation}
+.help-q:active{opacity:.7}
+.help-box{margin:0 14px 10px;padding:10px 12px;border-radius:10px;background:rgba(0,229,255,0.05);border:1px solid rgba(0,229,255,0.15);font-size:12px;line-height:1.55;color:var(--muted2);overflow-wrap:anywhere}
 
 .skeleton {
   background: linear-gradient(90deg, var(--surface2) 25%, var(--surface3) 50%, var(--surface2) 75%);
@@ -1094,7 +1097,6 @@ html, body { overflow-x: hidden; max-width: 100%; }
     <!-- Тикер v2 -->
     <div class="hx-top">
       <div class="hx-ticker" id="hx-ticker"></div>
-      <div class="lang-flag" id="lang-flag" onclick="toggleLang()">🇷🇺</div>
     </div>
     <!-- Прежний тикер: скрыт, обновляется как раньше -->
     <!-- Тикер -->
@@ -1562,6 +1564,14 @@ html, body { overflow-x: hidden; max-width: 100%; }
     <!-- ═══════════════ ВКЛАДКА: ЗАЙМ (оригинальная) ═══════════════ -->
     <div id="strat-panel-loan" class="strategy-wrap">
 
+      <div id="loan-hint-block" style="background:rgba(0,229,255,0.05);border:1px solid rgba(0,229,255,0.15);border-radius:14px;padding:12px 16px">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <span style="font-size:12px;font-weight:700;color:var(--accent)" id="loan-hint-title">💡</span>
+          <button onclick="closeLoanHint()" style="background:none;border:none;color:var(--muted2);font-size:18px;cursor:pointer;padding:0">×</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted2);line-height:1.6;margin-top:6px" id="loan-hint-text"></div>
+      </div>
+
       <div class="strategy-status" id="strategy_verdict" data-state="none">
         <svg class="hxs-vic hxs-ic-loss" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="hxsl" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#ff6b78"/><stop offset="1" stop-color="#b3122a"/></radialGradient></defs><circle cx="32" cy="32" r="28" fill="rgba(255,60,80,.18)" stroke="#ff4d63" stroke-width="3"/><circle cx="32" cy="32" r="21" fill="url(#hxsl)"/><path d="M23 23l18 18M41 23L23 41" stroke="#fff" stroke-width="5.500" stroke-linecap="round"/></svg><svg class="hxs-vic hxs-ic-win" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="hxsw" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#5af0b0"/><stop offset="1" stop-color="#0a8f55"/></radialGradient></defs><circle cx="32" cy="32" r="28" fill="rgba(34,240,154,.16)" stroke="#22f09a" stroke-width="3"/><circle cx="32" cy="32" r="21" fill="url(#hxsw)"/><path d="M21 33l8 8 15-17" fill="none" stroke="#fff" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="hxs-vic hxs-ic-none" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="hxsn" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#8aa8ff"/><stop offset="1" stop-color="#3a4fb0"/></radialGradient></defs><circle cx="32" cy="32" r="28" fill="rgba(125,160,255,.14)" stroke="#7da0ff" stroke-width="3"/><circle cx="32" cy="32" r="21" fill="url(#hxsn)"/><path d="M22 32h20" stroke="#fff" stroke-width="5.500" stroke-linecap="round"/></svg>
         <div class="hxs-vtxt">
@@ -1577,6 +1587,7 @@ html, body { overflow-x: hidden; max-width: 100%; }
         <div class="card-header">
           <div class="card-icon"><svg viewBox="0 0 56 48" width="40" height="34"><use href="#hxs-scales"/></svg></div>
           <span class="card-title" id="lbl-breakeven">Точка безубыточности</span>
+          <button class="help-q" onclick="toggleHelp(this,'be')" aria-label="help">?</button>
         </div>
         <div class="card-body">
           <div class="hxs-panel">
@@ -1616,6 +1627,7 @@ html, body { overflow-x: hidden; max-width: 100%; }
         <div class="card-header">
           <div class="card-icon"><svg viewBox="0 0 48 48" width="34" height="34"><use href="#hxs-chart"/></svg></div>
           <span class="card-title" id="lbl-crash-sim">Симулятор падения</span>
+          <button class="help-q" onclick="toggleHelp(this,'sim')" aria-label="help">?</button>
           <span class="card-badge"><span id="lbl-sim-badge">СЦЕНАРИЙ</span> <svg viewBox="0 0 12 8" width="11" height="8" fill="currentColor"><path d="M1 1l5 6 5-6z"/></svg></span>
         </div>
         <div class="card-body">
@@ -2385,11 +2397,30 @@ var TR = {
 
 function t(key){var tr=TR[lang];return(tr&&tr[key])?tr[key]:(TR['ru'][key]||key);}
 
-function toggleLang(){
-  lang=(lang==='ru')?'en':'ru';
+function detectLang(){
+  var n='';
+  try{ n=((navigator.languages&&navigator.languages[0])||navigator.language||'').toLowerCase(); }catch(e){}
+  return n.indexOf('ru')===0?'ru':'en';
+}
+function toggleLang(){ setLang(lang==='ru'?'en':'ru'); }
+function showLangPicker(){
+  var el=document.getElementById('lang-picker'); if(!el) return;
+  el.style.display='flex';
+  var d=document.getElementById('lp-pick-'+detectLang());
+  if(d){ d.style.borderColor='var(--accent)'; d.style.color='var(--accent)'; }
+}
+function pickLang(l){
+  setLang(l);
+  var el=document.getElementById('lang-picker'); if(el) el.style.display='none';
+}
+function setLang(l){
+  if(l!=='ru'&&l!=='en') return;
+  lang=l;
   sSet('lang',lang);
+  try{ document.documentElement.lang=lang; }catch(e){}
   var f=document.getElementById('lang-flag');
   if(f) f.textContent=(lang==='ru')?'🇷🇺':'🇬🇧';
+  try{ renderSettingsSheet(); }catch(e){}
   renderStaticTexts();
   renderDocsScreen();
   renderPositions();
@@ -3397,6 +3428,11 @@ function renderSettingsSheet(){
   setEl('sht-pools-lbl','🏊 '+(ru?'Рабочие пулы':'Liquidity Pools'));
   setEl('sht-save','💾 '+(ru?'Сохранить':'Save'));
   setEl('btn-add-asset','+ '+(ru?'Добавить актив':'Add asset'));
+  setEl('sht-lang-lbl','🌐 '+(ru?'Язык / Language':'Language / Язык'));
+  ['en','ru'].forEach(function(c){
+    var b=document.getElementById('lang-opt-'+c);
+    if(b){ var on=(lang===c); b.style.borderColor=on?'var(--accent)':''; b.style.color=on?'var(--accent)':''; b.style.fontWeight=on?'700':''; }
+  });
   setEl('sht-about-lbl','ℹ️ '+(ru?'О приложении':'About'));
   setEl('sht-about-txt',ru
     ? 'DeFi Analytics — информационный инструмент, а не финансовый, инвестиционный или юридический совет. HF, цены ликвидации, симуляции и стоимость позиций — оценки по данным третьих сторон, они могут быть неточными или запаздывать. Пуш-уведомления могут прийти с задержкой или не прийти, не полагайся на них как на единственную защиту от ликвидации. Приложение только читает публичные данные, ключи и сид-фразы не нужны. Важные решения проверяй в официальных интерфейсах протоколов.'
@@ -4761,6 +4797,7 @@ function jrnDeleteEntry(id){
 
 // ─── RENDER ALL ───
 function renderStaticTexts(){
+  try{ renderStratHelp(); }catch(e){}
   var tabKeys=['tab_home','tab_positions','tab_journal','tab_strategy','tab_contact','tab_docs'];
   document.querySelectorAll('.tab-label').forEach(function(el,i){ if(tabKeys[i]) el.textContent=t(tabKeys[i]); });
   var ids={
@@ -5802,6 +5839,42 @@ function _drawChart(canvas, pts){
 // ═══════════════════════════════════════════════════════════════
 var _currentStratTab = 'loan';
 
+var HELP={
+  ru:{
+    loan_t:'💡 Как читать вкладку',
+    loan:'В настройках (⚙️) укажи залог Aave и размер займа, добавь пулы и их APY/APR. Здесь сравнивается, сколько пулы приносят за месяц и сколько стоит займ за месяц. Если пулы приносят больше процентов по займу, стратегия прибыльная. Ниже симулятор показывает, насколько может упасть цена до ликвидации. Нажми «?» рядом с блоком, чтобы увидеть пояснение.',
+    be:'Доход пулов за месяц = баланс пула × APY/APR ÷ 12. Стоимость долга за месяц = займ × ставка ÷ 12. Чистая прибыль — разница. Выше нуля — стратегия прибыльная, ниже — убыточная.',
+    sim:'Выбери, на сколько процентов падает цена залога. Симулятор покажет залог после падения, новый Health Factor и сколько ещё может упасть цена до ликвидации (HF ниже 1). «BTC при ликв.» — цена BTC, при которой начнётся ликвидация.'
+  },
+  en:{
+    loan_t:'💡 How to read this tab',
+    loan:'In Settings (⚙️) enter your Aave collateral and loan size, then add your pools with their APY/APR. This tab compares what your pools earn per month with what the loan costs per month. If the pools earn more than the loan interest, the strategy is profitable. The simulator below shows how far the price can fall before liquidation. Tap "?" next to a block to see what it means.',
+    be:'Monthly pool income = pool balance × APY/APR ÷ 12. Monthly debt cost = loan × loan rate ÷ 12. Net profit is the difference. Above zero means profitable, below zero means a loss.',
+    sim:'Choose how much (in %) the collateral price drops. The simulator shows the collateral after the drop, the new Health Factor, and how much further the price can fall before liquidation (HF below 1). "BTC at liq." is the BTC price at which liquidation would start.'
+  }
+};
+function helpText(k){ var h=HELP[lang]||HELP.ru; return h[k]||''; }
+function toggleHelp(btn,k){
+  var card=btn.closest('.card'); if(!card) return;
+  var box=card.querySelector('.help-box');
+  if(!box){
+    box=document.createElement('div'); box.className='help-box'; box.dataset.k=k; box.style.display='none';
+    card.querySelector('.card-header').insertAdjacentElement('afterend',box);
+  }
+  if(box.style.display==='none'){ box.textContent=helpText(k); box.style.display='block'; }
+  else box.style.display='none';
+}
+function closeLoanHint(){
+  var b=document.getElementById('loan-hint-block'); if(b) b.style.display='none';
+  try{ localStorage.setItem('hint_loan_off','1'); }catch(e){}
+}
+function renderStratHelp(){
+  var tt=document.getElementById('loan-hint-title'); if(tt) tt.textContent=helpText('loan_t');
+  var tx=document.getElementById('loan-hint-text'); if(tx) tx.textContent=helpText('loan');
+  var b=document.getElementById('loan-hint-block');
+  if(b){ var off=false; try{ off=localStorage.getItem('hint_loan_off')==='1'; }catch(e){} if(off) b.style.display='none'; }
+  document.querySelectorAll('.help-box').forEach(function(x){ if(x.style.display!=='none') x.textContent=helpText(x.dataset.k); });
+}
 function switchStratTab(tab){
   _currentStratTab = tab;
   ['loan','lp'].forEach(function(t){
@@ -11179,6 +11252,8 @@ window.onload = function(){
   });
   var sl = sGet('lang');
   if(sl === 'ru' || sl === 'en') lang = sl;
+  else lang = detectLang();
+  try{ document.documentElement.lang = lang; }catch(e){}
   var ff = document.getElementById('lang-flag');
   if(ff) ff.textContent = (lang === 'ru') ? '🇷🇺' : '🇬🇧';
   try{ loadState(); }catch(e){ console.error(e); }
@@ -11196,6 +11271,7 @@ window.onload = function(){
   }
   try{ renderStaticTexts(); }catch(e){ console.error(e); }
   try{ renderDocsScreen(); }catch(e){ console.error(e); }
+  try{ if(!(sl==='ru'||sl==='en')) showLangPicker(); }catch(e){ console.error(e); }
   try{ lpRestoreParams(); }catch(e){ console.error(e); }
   try{ renderPositions(); }catch(e){ console.error(e); }
   try{ renderAll(); }catch(e){ console.error(e); }
@@ -11853,6 +11929,15 @@ function _renderWalletSolana(){
 </script>
 
 
+<div id="lang-picker" style="display:none;position:fixed;inset:0;z-index:20000;background:rgba(5,8,14,0.96);align-items:center;justify-content:center;padding:24px">
+  <div style="width:100%;max-width:340px;text-align:center">
+    <div style="font-size:34px;margin-bottom:10px">🌐</div>
+    <div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:4px">Choose your language</div>
+    <div style="font-size:13px;color:var(--muted2);margin-bottom:20px">Выберите язык · You can change it later in Settings</div>
+    <button class="btn-add-item" id="lp-pick-en" onclick="pickLang('en')" style="width:100%;margin-bottom:10px;padding:14px;font-size:15px">🇬🇧 English</button>
+    <button class="btn-add-item" id="lp-pick-ru" onclick="pickLang('ru')" style="width:100%;padding:14px;font-size:15px">🇷🇺 Русский</button>
+  </div>
+</div>
 <div class="sheet-overlay" id="settings-overlay" onclick="closeSettings()"></div>
 <div class="settings-sheet" id="settings-sheet">
   <div class="sheet-handle"></div>
@@ -11878,6 +11963,13 @@ function _renderWalletSolana(){
         <button class="btn-add-item" onclick="shtAddPool('custom')">✏️ Custom</button>
       </div>
       <div id="sht-pool-sum" class="sum-badge sum-ok" style="margin-top:8px">= 100%</div>
+    </div>
+    <div class="sheet-section">
+      <div class="sheet-sec-title" id="sht-lang-lbl">🌐 Language / Язык</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="btn-add-item lang-opt" id="lang-opt-en" onclick="setLang('en')">🇬🇧 English</button>
+        <button class="btn-add-item lang-opt" id="lang-opt-ru" onclick="setLang('ru')">🇷🇺 Русский</button>
+      </div>
     </div>
     <div class="sheet-section">
       <div class="sheet-sec-title" id="sht-about-lbl">ℹ️ О приложении</div>
