@@ -13113,6 +13113,12 @@ async function alTest(){
 .sp-field .sa-pct-wrap{width:100%;display:flex}
 .sp-field .sa-pct-wrap input{flex:1;text-align:left}
 .settings-sheet .sheet-body{overflow-x:hidden}
+
+/* tappable affordance: highlight + press effect for everything that reacts to a tap */
+button,[onclick],summary,.proto-btn{-webkit-tap-highlight-color:rgba(0,229,255,.22);transition:transform .12s ease,filter .12s ease,box-shadow .15s ease}
+.proto-btn,.alert-banner,summary,[onclick^="togglePortfolioHistory"],[onclick^="applyLoan"],.hxj-empty-btn,.btn-secondary,.hxal-btn,.hxd-jump button{box-shadow:0 0 0 1px rgba(0,229,255,.30),0 0 10px rgba(0,229,255,.12)}
+button:not(:disabled):active,[onclick]:not(.tab):not([class*="overlay"]):not(.hxj-bd-r):active,summary:active,.proto-btn:active{transform:scale(.96);filter:brightness(1.3);box-shadow:0 0 0 2px rgba(0,229,255,.6),0 0 16px rgba(0,229,255,.35)}
+.hxj-bd-r:active{background:rgba(0,229,255,.10)}
 </style>
 <!-- ═══════════════ Compound v3 + Euler v2: загрузка позиций по адресу кошелька ═══════════════ -->
 <script>
