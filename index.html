@@ -10731,7 +10731,7 @@ function updCheck(){
     .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
     .then(function(v){
       var info = updSanitize(v);
-      if(!info || info.versionCode <= cur){ updHide(); return; }
+      if(!info || info.versionCode <= cur){ var bo=document.getElementById('upd-banner'); if(!(bo && bo.dataset.ota==='1')) updHide(); return; }
       var later = null;
       try{ later = JSON.parse(localStorage.getItem('defi_upd_later') || 'null'); }catch(e){}
       if(later && later.c === info.versionCode && Date.now() - later.t < UPD_LATER_MS) return;
@@ -10758,15 +10758,99 @@ function updShow(info){
 }
 
 function updHide(){
-  var b = document.getElementById('upd-banner'); if(b) b.classList.remove('visible');
+  var b = document.getElementById('upd-banner'); if(b){ b.classList.remove('visible'); b.dataset.ota = ''; }
 }
 
+// ═══════════════════════════════════════════════════════════════
+// ОБНОВЛЕНИЕ ИНТЕРФЕЙСА (OTA): плашка «Обновить», когда на сервере лежит версия новее запущенной.
+// Сравниваем SHA-256 запущенной страницы с sha256 из подписанного latest.json (проверку подписи делает приложение).
+// «Обновить» = перезагрузка страницы: приложение отдаёт уже скачанную проверенную версию.
+// ═══════════════════════════════════════════════════════════════
+var OTA_URL = 'https://yuriilosiev-png.github.io/defi-analytics/web/latest.json';
+var OTA_EVERY_MS = 5*60*1000, OTA_LATER_MS = 3600*1000;
+var _otaLast = 0, _otaSha = '';
+
+function otaL(ru,en){ return (typeof lang!=='undefined' && lang==='en') ? en : ru; }
+
+function otaHex(buf){
+  var a = new Uint8Array(buf), h = '';
+  for(var i=0;i<a.length;i++) h += (a[i]<16?'0':'') + a[i].toString(16);
+  return h;
+}
+
+function otaCheck(force){
+  if(!updInApp() || !window.crypto || !crypto.subtle) return;
+  if(_updInfo) return;                              // уже показано обновление из Google Play
+  if(!force && Date.now() - _otaLast < OTA_EVERY_MS) return;
+  _otaLast = Date.now();
+  var latest = null;
+  fetchT(OTA_URL + '?t=' + Date.now(), 8000, {cache:'no-store'})
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(j){
+      var sha = String(j && j.sha256 || '').toLowerCase();
+      if(!/^[0-9a-f]{64}$/.test(sha)) throw new Error('bad latest');
+      latest = sha;
+      return fetch(location.href.split('#')[0].split('?')[0], {cache:'no-store'});
+    })
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.arrayBuffer(); })
+    .then(function(buf){ return crypto.subtle.digest('SHA-256', buf); })
+    .then(function(d){
+      if(otaHex(d) === latest){ otaHide(); try{ sessionStorage.removeItem('defi_ota_try'); }catch(e){} return; }
+      var tried = false;
+      try{ tried = sessionStorage.getItem('defi_ota_try') === '1'; sessionStorage.removeItem('defi_ota_try'); }catch(e){}
+      if(tried){ otaToast(otaL('Обновление ещё скачивается. Подожди минуту и нажми «Обновить» снова.','The update is still downloading. Wait a minute and tap “Update” again.')); }
+      var lt = null;
+      try{ lt = JSON.parse(localStorage.getItem('defi_ota_later') || 'null'); }catch(e){}
+      if(!tried && lt && lt.s === latest && Date.now() - lt.t < OTA_LATER_MS) return;
+      _otaSha = latest;
+      otaShow();
+    })
+    .catch(function(){ /* нет сети — молча */ });
+}
+
+function otaShow(){
+  var b = document.getElementById('upd-banner'); if(!b) return;
+  b.dataset.ota = '1';
+  document.getElementById('upd-title').textContent = otaL('Доступно обновление','Update available');
+  document.getElementById('upd-ver').textContent = otaL('Новая версия интерфейса','New interface version');
+  document.getElementById('upd-notes-title').style.display = 'none';
+  document.getElementById('upd-notes').style.display = 'none';
+  document.getElementById('upd-install').textContent = otaL('Обновить','Update');
+  document.getElementById('upd-later').textContent = otaL('Позже','Later');
+  b.classList.add('visible');
+}
+
+function otaHide(){
+  var b = document.getElementById('upd-banner');
+  if(b && b.dataset.ota === '1'){ b.classList.remove('visible'); b.dataset.ota = ''; }
+}
+
+function otaToast(msg){
+  var d = document.createElement('div');
+  d.textContent = msg;
+  d.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(var(--tab-h) + 16px + var(--safe-b));z-index:700;padding:12px 14px;border-radius:14px;background:#101634;border:1px solid rgba(190,170,255,.5);color:#fff;font-size:13px;text-align:center;box-shadow:0 0 18px rgba(109,40,217,.45)';
+  document.body.appendChild(d);
+  setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 6000);
+}
+
+
 function updInstall(){
+  var b = document.getElementById('upd-banner');
+  if(b && b.dataset.ota === '1'){ otaApply(); return; }
   updHide();
   try{ AndroidBridge.startUpdate(); }catch(e){}
 }
+function otaApply(){
+  try{ sessionStorage.setItem('defi_ota_try','1'); }catch(e){}
+  location.reload();
+}
 
 function updLater(){
+  var b0 = document.getElementById('upd-banner');
+  if(b0 && b0.dataset.ota === '1'){
+    try{ localStorage.setItem('defi_ota_later', JSON.stringify({s:_otaSha, t:Date.now()})); }catch(e){}
+    otaHide(); return;
+  }
   if(_updInfo){
     try{ localStorage.setItem('defi_upd_later', JSON.stringify({c:_updInfo.versionCode, t:Date.now()})); }catch(e){}
   }
@@ -11240,7 +11324,7 @@ window.onload = function(){
     if(!document.hidden && Date.now() - _lastPriceFetch > 55000){
       try{ fetchPrices(); }catch(e){}
     }
-    if(!document.hidden){ try{ updCheck(); }catch(e){} }
+    if(!document.hidden){ try{ updCheck(); }catch(e){} try{ otaCheck(); }catch(e){} }
     if(!document.hidden){ try{ setTimeout(function(){ walletAutoLoad(false); }, 1500); }catch(e){} }   // вернулись в приложение — обновить позиции (не чаще раза в 10 мин)
     if(document.hidden){
       // Страница скрыта — сбрасываем HF fired флаги чтобы не было ложных алертов
@@ -11294,6 +11378,7 @@ window.onload = function(){
   try{ hxInit(); }catch(e){ console.warn("[hx] init", e); }
   // Проверка обновления приложения (только в APK)
   setTimeout(updCheck, 4000);
+  setTimeout(function(){ try{ otaCheck(true); }catch(e){} }, 6000);
   // Загружаем историю цен для HF-прогноза
   try{ pfLoadPriceHistory(); }catch(e){}
 };
