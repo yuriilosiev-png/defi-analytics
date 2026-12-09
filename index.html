@@ -13119,6 +13119,24 @@ button,[onclick],summary,.proto-btn{-webkit-tap-highlight-color:rgba(0,229,255,.
 .proto-btn,.alert-banner,summary,[onclick^="togglePortfolioHistory"],[onclick^="applyLoan"],.hxj-empty-btn,.btn-secondary,.hxal-btn,.hxd-jump button{box-shadow:0 0 0 1px rgba(0,229,255,.30),0 0 10px rgba(0,229,255,.12)}
 button:not(:disabled):active,[onclick]:not(.tab):not([class*="overlay"]):not(.hxj-bd-r):active,summary:active,.proto-btn:active{transform:scale(.96);filter:brightness(1.3);box-shadow:0 0 0 2px rgba(0,229,255,.6),0 0 16px rgba(0,229,255,.35)}
 .hxj-bd-r:active{background:rgba(0,229,255,.10)}
+
+/* === Unified button look (same as the main "Save" button) === */
+:root{--btn-grad:linear-gradient(100deg,#6d28d9,#4338ca 55%,#0ea5e9);--btn-grad-soft:linear-gradient(100deg,rgba(109,40,217,.30),rgba(67,56,202,.30) 55%,rgba(14,165,233,.30))}
+/* action buttons: always filled */
+#btn-settings,#hxs-settings,#btn-add-entry,.hxj-empty-btn,#jw_btn,#jw_det,#jw_recon_btn,.hxal-btn,.hxal-add,#lp-calc-btn,#jwdet-copy,#jwdet-close,#wdiag-copy,#wdiag-close{
+ background:var(--btn-grad)!important;border:1px solid rgba(190,170,255,.55)!important;color:#fff!important;font-weight:700!important;
+ box-shadow:0 0 18px rgba(109,40,217,.5),inset 0 1px 0 rgba(255,255,255,.25)!important;text-shadow:none}
+.hxj-empty-btn svg{color:#fff}
+/* segmented / chip buttons: tinted when idle, filled when selected */
+.hxj-seg button,.hxs-tabs button,.hxal-seg button,[onclick^="pfSelectWallet"]{
+ background:var(--btn-grad-soft)!important;border:1px solid rgba(160,150,255,.40)!important;color:#dfe6ff!important;font-weight:700;
+ box-shadow:0 0 10px rgba(109,40,217,.25)!important}
+.hxj-seg button.on,.hxs-tabs button.hxs-on,#screen-strategy .hxs-tabs button#strat-tab-lp.hxs-on,.hxal-seg button.on,[onclick^="pfSelectWallet"][style*="rgba(124,58,237"]{
+ background:var(--btn-grad)!important;border:1px solid rgba(190,170,255,.65)!important;color:#fff!important;
+ box-shadow:0 0 20px rgba(109,40,217,.55),inset 0 1px 0 rgba(255,255,255,.28)!important}
+#screen-strategy .hxs-tabs button{background:var(--btn-grad-soft)!important;border:1px solid rgba(160,150,255,.40)!important;color:#dfe6ff!important;box-shadow:0 0 10px rgba(109,40,217,.25)!important}
+#screen-strategy .hxs-tabs button.hxs-on,#screen-strategy .hxs-tabs button#strat-tab-lp.hxs-on,#screen-strategy .hxs-tabs button#strat-tab-loan.hxs-on{background:var(--btn-grad)!important;border:1px solid rgba(190,170,255,.65)!important;color:#fff!important;box-shadow:0 0 20px rgba(109,40,217,.55),inset 0 1px 0 rgba(255,255,255,.28)!important}
+.hxj-seg{background:rgba(10,18,46,.7)}
 </style>
 <!-- ═══════════════ Compound v3 + Euler v2: загрузка позиций по адресу кошелька ═══════════════ -->
 <script>
