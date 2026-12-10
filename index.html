@@ -10535,18 +10535,18 @@ function walletResetAll(){
   overlay.innerHTML =
     '<div style="background:var(--surface2);border:1px solid rgba(220,38,38,0.4);border-radius:16px;padding:24px;max-width:320px;width:100%;text-align:center">'+
       '<div style="font-size:32px;margin-bottom:12px">⚠️</div>'+
-      '<div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px">Сбросить всё?</div>'+
+      '<div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px">'+hxL('Сбросить всё?','Reset everything?')+'</div>'+
       '<div style="font-size:13px;color:var(--muted2);margin-bottom:20px;line-height:1.5">'+
-        'Будут удалены все настройки, пулы, активы, кошельки и сохранённые данные. Приложение вернётся к начальному виду.'+
+        hxL('Будут удалены все настройки, пулы, активы, кошельки и сохранённые данные. Приложение вернётся к начальному виду.','All settings, pools, assets, wallets and saved data will be deleted. The app will return to its initial state.')+
       '</div>'+
       '<div style="display:flex;gap:10px">'+
         '<button onclick="document.getElementById(\x27reset-confirm-overlay\x27).remove()" '+
           'style="flex:1;padding:12px;background:var(--surface);border:1px solid var(--border2);border-radius:10px;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">'+
-          'Отмена'+
+          hxL('Отмена','Cancel')+
         '</button>'+
         '<button onclick="_doResetAll()" '+
           'style="flex:1;padding:12px;background:rgba(220,38,38,0.8);border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">'+
-          'Сбросить'+
+          hxL('Сбросить','Reset')+
         '</button>'+
       '</div>'+
     '</div>';
