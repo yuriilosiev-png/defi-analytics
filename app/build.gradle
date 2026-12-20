@@ -15,8 +15,8 @@ android {
         targetSdkVersion 36
         // При каждом релизе в Play: versionCode +1 (иначе Play не примет файл).
         // После выхода релиза в Play — обновить version.json (из него берётся баннер «Доступно обновление»).
-        versionCode 2
-        versionName "1.0.1"
+        versionCode 3
+        versionName "1.0.2"
     }
 
     signingConfigs {
@@ -79,6 +79,8 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.12.1'
     // Play In-App Updates: кнопка «Установить» в баннере обновления
     implementation 'com.google.android.play:app-update:2.1.0'
+    // Play In-App Review: окно оценки со звёздами прямо в приложении
+    implementation 'com.google.android.play:review:2.0.2'
     // Firebase Cloud Messaging: пуш-алерты (Health Factor, цена активов)
     implementation platform('com.google.firebase:firebase-bom:32.7.4')
     implementation 'com.google.firebase:firebase-messaging'

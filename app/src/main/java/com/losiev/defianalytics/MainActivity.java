@@ -44,6 +44,8 @@ import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
 import com.google.android.play.core.appupdate.AppUpdateOptions;
 import com.google.android.play.core.install.model.AppUpdateType;
 import com.google.android.play.core.install.model.UpdateAvailability;
+import com.google.android.play.core.review.ReviewManager;
+import com.google.android.play.core.review.ReviewManagerFactory;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 
@@ -181,6 +183,16 @@ public class MainActivity extends ComponentActivity {
             public void handleOnBackPressed() {
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
+                } else if (webView != null && pageTrusted) {
+                    // Выход: страница решает, показать ли плашку «Оцените приложение» (1-й, 3-й, 5-й, 15-й выход)
+                    webView.evaluateJavascript(
+                            "(function(){try{return !!(window.rvOnExit&&window.rvOnExit());}catch(e){return false;}})()",
+                            value -> {
+                                if (!"true".equals(value)) {
+                                    setEnabled(false);
+                                    getOnBackPressedDispatcher().onBackPressed();
+                                }
+                            });
                 } else {
                     setEnabled(false);
                     getOnBackPressedDispatcher().onBackPressed();
@@ -279,11 +291,36 @@ public class MainActivity extends ComponentActivity {
             runOnUiThread(MainActivity.this::fetchPushToken);
         }
 
+        /** Окно оценки Google Play (звёзды + отзыв без выхода из приложения). Только со страницы приложения. */
+        @JavascriptInterface
+        public void requestReview() {
+            if (!pageTrusted) return;
+            runOnUiThread(MainActivity.this::startReviewFlow);
+        }
+
         /** Кнопка «Установить» в баннере обновления. */
         @JavascriptInterface
         public void startUpdate() {
             if (!pageTrusted) return;                      // только со страницы приложения
             runOnUiThread(MainActivity.this::startPlayUpdate);
+        }
+    }
+
+    // ───────────────────────── оценка в Google Play ─────────────────────────
+
+    /** In-App Review. Если окно недоступно (не из Play, квота) — открываем страницу приложения в Play. */
+    private void startReviewFlow() {
+        try {
+            final ReviewManager manager = ReviewManagerFactory.create(this);
+            manager.requestReviewFlow().addOnCompleteListener(task -> {
+                if (task.isSuccessful()) {
+                    manager.launchReviewFlow(MainActivity.this, task.getResult());
+                } else {
+                    openExternal(Uri.parse("https://play.google.com/store/apps/details?id=" + getPackageName()));
+                }
+            });
+        } catch (Throwable t) {
+            openExternal(Uri.parse("https://play.google.com/store/apps/details?id=" + getPackageName()));
         }
     }
 
