@@ -42,7 +42,9 @@ import androidx.webkit.WebViewAssetLoader;
 import com.google.android.play.core.appupdate.AppUpdateManager;
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
 import com.google.android.play.core.appupdate.AppUpdateOptions;
+import com.google.android.play.core.install.InstallStateUpdatedListener;
 import com.google.android.play.core.install.model.AppUpdateType;
+import com.google.android.play.core.install.model.InstallStatus;
 import com.google.android.play.core.install.model.UpdateAvailability;
 import com.google.android.play.core.review.ReviewManager;
 import com.google.android.play.core.review.ReviewManagerFactory;
@@ -70,6 +72,12 @@ public class MainActivity extends ComponentActivity {
     private static final int BG_COLOR = 0xFF080C18;
 
     private WebView webView;
+    private OnBackPressedCallback backCallback;
+    private boolean exitPending = false;   // ждём окно оценки Google Play, после него выходим
+    private boolean leaving = false;       // человек вышел сам: можно тихо поставить скачанное обновление
+    private AppUpdateManager flexMgr;
+    private InstallStateUpdatedListener flexListener;
+    private boolean updDownloaded = false;
     /** Заполняется на UI-потоке, читается из потока JS-моста. */
     private volatile boolean pageTrusted = false;
 
@@ -178,27 +186,23 @@ public class MainActivity extends ComponentActivity {
         });
         setContentView(root);
 
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+        backCallback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (exitPending) { backOut(); return; }       // второй «назад», пока Play готовит окно оценки
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
                 } else if (webView != null && pageTrusted) {
-                    // Выход: страница решает, показать ли плашку «Оцените приложение» (1-й, 3-й, 5-й, 15-й выход)
+                    // Выход: страница решает, нужно ли окно оценки Google Play (1-й, 3-й, затем каждый 10-й выход)
                     webView.evaluateJavascript(
-                            "(function(){try{return !!(window.rvOnExit&&window.rvOnExit());}catch(e){return false;}})()",
-                            value -> {
-                                if (!"true".equals(value)) {
-                                    setEnabled(false);
-                                    getOnBackPressedDispatcher().onBackPressed();
-                                }
-                            });
+                            "(function(){try{return (window.rvOnExit&&window.rvOnExit())?1:0;}catch(e){return 0;}})()",
+                            value -> { if (value == null || !value.contains("1")) backOut(); });
                 } else {
-                    setEnabled(false);
-                    getOnBackPressedDispatcher().onBackPressed();
+                    backOut();
                 }
             }
-        });
+        };
+        getOnBackPressedDispatcher().addCallback(this, backCallback);
 
         // Состояние восстанавливаем, только если оно реально есть; иначе грузим стартовую страницу
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
@@ -291,11 +295,32 @@ public class MainActivity extends ComponentActivity {
             runOnUiThread(MainActivity.this::fetchPushToken);
         }
 
-        /** Окно оценки Google Play (звёзды + отзыв без выхода из приложения). Только со страницы приложения. */
+        /** Окно оценки Google Play (звёзды + отзыв) сразу, без своей плашки; после него приложение закрывается. */
         @JavascriptInterface
-        public void requestReview() {
+        public void reviewThenExit() {
             if (!pageTrusted) return;
-            runOnUiThread(MainActivity.this::startReviewFlow);
+            runOnUiThread(MainActivity.this::reviewThenExit);
+        }
+
+        /** Спросить Play, есть ли новая версия; ответ — window.onAppUpdateAvailable(versionCode). */
+        @JavascriptInterface
+        public void checkAppUpdate() {
+            if (!pageTrusted) return;
+            runOnUiThread(MainActivity.this::checkPlayUpdate);
+        }
+
+        /** Показать окно обновления Google Play (гибкое: загрузка в фоне). */
+        @JavascriptInterface
+        public void offerAppUpdate() {
+            if (!pageTrusted) return;
+            runOnUiThread(MainActivity.this::offerFlexibleUpdate);
+        }
+
+        /** «Перезапустить»: поставить загруженное обновление. */
+        @JavascriptInterface
+        public void installAppUpdate() {
+            if (!pageTrusted) return;
+            runOnUiThread(MainActivity.this::completeFlexibleUpdate);
         }
 
         /** Кнопка «Установить» в баннере обновления. */
@@ -308,19 +333,89 @@ public class MainActivity extends ComponentActivity {
 
     // ───────────────────────── оценка в Google Play ─────────────────────────
 
-    /** In-App Review. Если окно недоступно (не из Play, квота) — открываем страницу приложения в Play. */
-    private void startReviewFlow() {
+    /** Обычный выход с главного экрана. */
+    private void backOut() {
+        exitPending = false;
+        leaving = true;
+        if (backCallback != null) backCallback.setEnabled(false);
+        getOnBackPressedDispatcher().onBackPressed();
+    }
+
+    /** Окно оценки Google Play при выходе. Покажет ли его Play, решает Play и нам не сообщает,
+     *  поэтому выходим в любом случае; если окно готовится дольше 2,5 с — выходим без него. */
+    private void reviewThenExit() {
+        if (exitPending) return;
+        exitPending = true;
+        final boolean[] shown = { false };
+        if (webView != null) webView.postDelayed(() -> { if (exitPending && !shown[0]) backOut(); }, 2500);
         try {
-            final ReviewManager manager = ReviewManagerFactory.create(this);
-            manager.requestReviewFlow().addOnCompleteListener(task -> {
-                if (task.isSuccessful()) {
-                    manager.launchReviewFlow(MainActivity.this, task.getResult());
-                } else {
-                    openExternal(Uri.parse("https://play.google.com/store/apps/details?id=" + getPackageName()));
-                }
+            final ReviewManager rm = ReviewManagerFactory.create(this);
+            rm.requestReviewFlow().addOnCompleteListener(task -> {
+                if (!exitPending || isFinishing()) return;
+                if (!task.isSuccessful()) { backOut(); return; }
+                shown[0] = true;
+                rm.launchReviewFlow(this, task.getResult())
+                        .addOnCompleteListener(t -> { if (exitPending) backOut(); });
             });
         } catch (Throwable t) {
-            openExternal(Uri.parse("https://play.google.com/store/apps/details?id=" + getPackageName()));
+            backOut();
+        }
+    }
+
+    // ───────────────────────── гибкое обновление Google Play ─────────────────────────
+
+    private AppUpdateManager flex() {
+        if (flexMgr == null) flexMgr = AppUpdateManagerFactory.create(getApplicationContext());
+        return flexMgr;
+    }
+
+    private void checkPlayUpdate() {
+        try {
+            flex().getAppUpdateInfo().addOnSuccessListener(info -> {
+                if (info.installStatus() == InstallStatus.DOWNLOADED) { updateReady(); return; }
+                if (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE
+                        && info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) {
+                    runJs("window.onAppUpdateAvailable&&onAppUpdateAvailable(" + info.availableVersionCode() + ");");
+                }
+            });
+        } catch (Throwable ignored) { }
+    }
+
+    private void offerFlexibleUpdate() {
+        try {
+            flex().getAppUpdateInfo().addOnSuccessListener(info -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (info.installStatus() == InstallStatus.DOWNLOADED) { updateReady(); return; }
+                if (info.updateAvailability() != UpdateAvailability.UPDATE_AVAILABLE
+                        || !info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) return;
+                try {
+                    if (flexListener == null) {
+                        flexListener = state -> { if (state.installStatus() == InstallStatus.DOWNLOADED) updateReady(); };
+                        flex().registerListener(flexListener);
+                    }
+                    flex().startUpdateFlowForResult(info, this,
+                            AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build(), REQ_UPDATE);
+                } catch (Throwable ignored) { }
+            });
+        } catch (Throwable ignored) { }
+    }
+
+    private void updateReady() {
+        updDownloaded = true;
+        runJs("window.onAppUpdateDownloaded&&onAppUpdateDownloaded();");
+    }
+
+    private void completeFlexibleUpdate() {
+        if (!updDownloaded || flexMgr == null) return;
+        try { flexMgr.completeUpdate(); updDownloaded = false; } catch (Throwable ignored) { }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_UPDATE) {
+            runJs("window.onAppUpdateChoice&&onAppUpdateChoice(" + (resultCode == RESULT_OK ? 1 : 0) + ");");
         }
     }
 
@@ -408,6 +503,9 @@ public class MainActivity extends ComponentActivity {
             webView.loadUrl(START_URL);
         }
         checkWebUpdate();
+        try {   // загрузка гибкого обновления могла закончиться без нас
+            flex().getAppUpdateInfo().addOnSuccessListener(i -> { if (i.installStatus() == InstallStatus.DOWNLOADED) updateReady(); });
+        } catch (Throwable ignored) { }
         // Если пользователь свернул приложение посреди обновления — Play просит продолжить
         final AppUpdateManager mgr = AppUpdateManagerFactory.create(this);
         mgr.getAppUpdateInfo().addOnSuccessListener(info -> {
@@ -425,6 +523,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onStop() {
         stoppedAt = System.currentTimeMillis();
+        if (leaving) completeFlexibleUpdate();   // вышел с загруженным обновлением — ставим тихо
         super.onStop();
     }
 
